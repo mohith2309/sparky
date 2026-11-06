@@ -11,16 +11,19 @@
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
+unset PIP_NO_CACHE_DIR  # cache downloads only in the driver-selected staging cache
 BUILD_PY="${BUILD_PY:-$PWD/.buildvenv/bin/python}"
 OUT=build/linux
-"$BUILD_PY" scripts/archive_build.py "$OUT"
+if compgen -G "$OUT/Sparky-Linux-*.tar.gz" >/dev/null; then
+  "$BUILD_PY" scripts/archive_build.py "$OUT"
+fi
 mkdir -p "$OUT"
 
-# glibc floors: x86_64 wheels need glibc 2.28+ (2019+ distros);
+# glibc floors: x86_64 engine wheels need glibc 2.31+ (Ubuntu 20.04+);
 # arm64 stops at 2.36 so Raspberry Pi OS (Debian 12) works.
 platforms() {
   case "$1" in
-    x86_64) echo manylinux_2_28_x86_64 manylinux2014_x86_64 manylinux1_x86_64 ;;
+    x86_64) echo manylinux_2_31_x86_64 manylinux_2_28_x86_64 manylinux2014_x86_64 manylinux1_x86_64 ;;
     arm64)  echo manylinux_2_36_aarch64 manylinux_2_35_aarch64 manylinux_2_34_aarch64 \
                  manylinux_2_31_aarch64 manylinux_2_28_aarch64 manylinux2014_aarch64 ;;
   esac
@@ -56,6 +59,23 @@ build_arch() {
   for w in "$wheels"/*.whl; do
     "$BUILD_PY" -m zipfile -e "$w" "$pkg/app/"
   done
+  # Keep each interpreter's complete engine dependency graph isolated. Unpacking
+  # all NumPy/SciPy wheels over one another silently mixes incompatible releases.
+  local maker="$OUT/maker-$arch" pool="$OUT/maker-pool-$arch"
+  mkdir -p "$pkg/app/maker-runtime"
+  : > "$pkg/app/maker-runtime/availability.txt"
+  for v in 3.10 3.11 3.12 3.13 3.14; do
+    local vw="$maker/$v" target="$pkg/app/maker-runtime/$v"
+    mkdir -p "$vw"
+    echo "== $arch / Python $v: fetching CAD and physics"
+    "$BUILD_PY" scripts/fetch_maker_wheels.py --arch "$arch" \
+      --python-version "$v" "${plat[@]}" --dest "$vw" \
+      --report "$pkg/app/maker-runtime/availability.txt"
+    "$BUILD_PY" scripts/unpack_maker_wheels.py "$vw" "$target" "$pool"
+    cp "$vw/engines.json" "$target/engines.json"
+    "$BUILD_PY" -c 'from pathlib import Path; import sys; print("\n".join(p.name for p in sorted(Path(sys.argv[1]).glob("*.whl"))))' "$vw" > "$target/wheels.txt"
+    rm -rf "$vw"
+  done
   cp -R sparky sparky_boot.py assets examples extensions GUIDE.md "$pkg/app/"
   find "$pkg/app/sparky" -name "__pycache__" -type d -prune -exec rm -rf {} +
   echo "Installed copy of Sparky (user files live in ~/Sparky)." > "$pkg/app/sparky-installed.txt"
@@ -79,7 +99,8 @@ fi
 if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -z "${QT_QPA_PLATFORM:-}" ]; then
   export QT_QPA_PLATFORM="wayland;xcb"
 fi
-export PYTHONPATH="$HERE/app${PYTHONPATH:+:$PYTHONPATH}"
+ABI=$("$PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])')
+export PYTHONPATH="$HERE/app/maker-runtime/$ABI:$HERE/app${PYTHONPATH:+:$PYTHONPATH}"
 # run the file itself, so a "sparky" folder in the current directory can't shadow the app
 exec "$PY" "$HERE/app/sparky_boot.py" "$@"
 RUN
@@ -93,7 +114,7 @@ DEST="$HOME/.local/share/sparky"
 mkdir -p "$DEST" "$HOME/.local/bin" "$HOME/.local/share/applications" \
          "$HOME/.local/share/icons/hicolor/256x256/apps"
 if [ -d "$DEST/app" ]; then mv "$DEST/app" "$DEST/app-previous-$(date +%s)"; fi
-cp -R "$SRC/app" "$SRC/sparky" "$SRC/sparky.png" "$SRC/uninstall.sh" "$DEST/"
+cp -a "$SRC/app" "$SRC/sparky" "$SRC/sparky.png" "$SRC/uninstall.sh" "$DEST/"
 chmod +x "$DEST/sparky" "$DEST/uninstall.sh"
 ln -sf "$DEST/sparky" "$HOME/.local/bin/sparky"
 cp "$SRC/sparky.png" "$HOME/.local/share/icons/hicolor/256x256/apps/sparky.png"
@@ -147,6 +168,9 @@ Run it right away:     ./sparky
 Add it to your menu:   ./install.sh     (no sudo; remove with ./uninstall.sh)
 
 Needs Python 3.10 or newer, which most Linux desktops already have.
+Linux desktop libraries (normally already installed):
+  libgl1 libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libglib2.0-0
+  libxrender1 libsm6 libxt6
 If Sparky doesn't open on an X11 desktop:  sudo apt install libxcb-cursor0
 
 Your programs, gallery and extensions live in ~/Sparky.
@@ -156,7 +180,7 @@ TXT
   chmod +x "$pkg/sparky" "$pkg/install.sh" "$pkg/uninstall.sh"
   local name="Sparky-Linux-$arch.tar.gz"
   (cd "$OUT" && COPYFILE_DISABLE=1 tar --no-xattrs -czf "$name" Sparky)
-  rm -rf "$pkg"
+  rm -rf "$pkg" "$pool"
   ls -lh "$OUT/$name"
 }
 

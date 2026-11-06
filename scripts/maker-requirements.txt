@@ -1,0 +1,4 @@
+# Match the working source runtime; resolve ABI-specific dependencies per target.
+cadquery==2.8.0
+cadquery-ocp==7.9.3.1.1
+mujoco==3.16.0

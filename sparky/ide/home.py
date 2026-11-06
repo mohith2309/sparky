@@ -2,6 +2,7 @@
 # recent files, examples, and what's new.
 
 import datetime
+import os
 from pathlib import Path
 
 from PyQt6.QtCore import Qt, QThread, QUrl, pyqtSignal
@@ -54,6 +55,11 @@ def describe(path):
     except OSError:
         pass
     return "An example program."
+
+
+def maker_enabled():
+    from .. import __version__
+    return __version__.startswith("4.") or os.environ.get("SPARKY_MAKER_ALPHA") == "1"
 
 
 class HomeCard(QFrame):
@@ -173,6 +179,8 @@ class HomePage(QScrollArea):
             ("learn", "Learn to code", lesson, main.show_learn),
             ("tour", "Take the tour", "See everything Sparky can do.", main.start_tour),
         ]
+        if hasattr(main, "show_maker_workspace") and maker_enabled():
+            cards.insert(1, ("chip", "Make something real", "Design it, wire it, code it, test it.", main.show_maker_workspace))
         self.action_cards = {}
         for i, (icon, name, text, slot) in enumerate(cards):
             card = HomeCard(icon, name, text)

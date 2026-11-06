@@ -38,8 +38,17 @@ def build_steps(w):
     hello = 'say "Hello! I made this!"\n'
     square = 'pen color "orange"\nrepeat 4 times\n  move 100\n  turn 90\nend\n'
 
-    def type_text(text):
+    original_editors = set(w.editors())
+
+    def prepare_editor():
         w.show_workspace()
+        # A replay of only the typing/drawing section must never replace a
+        # child's existing document. Tour examples use a separate scratch tab.
+        if w.editor in original_editors:
+            w.new_tab('')
+
+    def type_text(text):
+        prepare_editor()
         e = w.editor
         e.setPlainText(text)
         e.setFocus()
@@ -66,7 +75,7 @@ def build_steps(w):
              helper=w.new_file, helper_label="Click it for me"),
         Step("type", "Type some code",
              f"This is the editor. Type this line:<br><code>{hello.strip()}</code>",
-             target=editor, prepare=w.show_workspace,
+             target=editor, prepare=prepare_editor,
              done=lambda: "say" in w.editor.toPlainText(),
              helper=lambda: type_text(hello), helper_label="Type it for me"),
         Step("run", "Press Run",
@@ -82,7 +91,7 @@ def build_steps(w):
         Step("draw", "Now draw something",
              "Let's draw a square. Put this program in the editor, then press Run:"
              f"<br><code>{square.replace(chr(10), '<br>').replace('  ', '&nbsp;&nbsp;')}</code>",
-             target=editor, prepare=lambda: (w.show_workspace(), remember("runs2", w.run_count)),
+             target=editor, prepare=lambda: (prepare_editor(), remember("runs2", w.run_count)),
              done=lambda: w.run_count > start.get("runs2", 0) and "repeat" in w.editor.toPlainText(),
              helper=lambda: (type_text(square), w.run_program()), helper_label="Do it for me"),
         Step("stage", "The stage",
@@ -177,7 +186,11 @@ class TourOverlay(QWidget):
         super().__init__(window)
         self.window = window
         self.steps = [s for s in steps if s.when is None or s.when()]
+        if not self.steps:
+            raise ValueError('A tour needs at least one available step.')
         self.index = 0
+        self.closed = False
+        self.completed_steps = set()
         self.hole = QRect()
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, False)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -239,6 +252,8 @@ class TourOverlay(QWidget):
         return self.steps[self.index]
 
     def go(self, index):
+        if self.closed:
+            return
         if index < 0:
             return
         if index >= len(self.steps):
@@ -262,6 +277,10 @@ class TourOverlay(QWidget):
         self.next.setText("Finish" if last else ("Let's go" if index == 0 else "Next"))
         self.skip.setVisible(not last)
         self.tick()
+        # Two consecutive stops may target the same control while the text is
+        # a different height. Always reflow instead of waiting for a new hole.
+        self.place_callout()
+        self.update_mask()
         self.next.setFocus()
 
     def advance(self):
@@ -269,12 +288,22 @@ class TourOverlay(QWidget):
             self.go(self.index + 1)
 
     def run_helper(self):
+        if self.closed:
+            return
         step = self.current()
         if step.helper:
-            step.helper()
-            QTimer.singleShot(250, self.tick)
+            try:
+                step.helper()
+            except Exception:
+                self.status.setText('That action could not finish. Try the highlighted control, or skip this tour.')
+                self.status.show()
+            else:
+                QTimer.singleShot(250, self.tick)
 
     def finish(self, completed):
+        if self.closed:
+            return
+        self.closed = True
         self.timer.stop()
         self.window.removeEventFilter(self)
         self.hide()
@@ -291,30 +320,36 @@ class TourOverlay(QWidget):
                 widget = step.target()
             except Exception:
                 widget = None
-        if widget is None or not widget.isVisible():
+        try:
+            if widget is None or not widget.isVisible():
+                return QRect()
+            top_left = widget.mapTo(self.window, QPoint(0, 0))
+            return QRect(top_left, widget.size()).adjusted(-PAD, -PAD, PAD, PAD).intersected(self.rect())
+        except RuntimeError:
+            # Home rebuilds its cards; a delayed tick can encounter a Qt
+            # wrapper whose underlying widget has already been deleted.
             return QRect()
-        top_left = widget.mapTo(self.window, QPoint(0, 0))
-        return QRect(top_left, widget.size()).adjusted(-PAD, -PAD, PAD, PAD).intersected(self.rect())
 
     def tick(self):
-        if not self.isVisible():
+        if self.closed or not self.isVisible():
             return
         if self.geometry() != self.window.rect():
             self.setGeometry(self.window.rect())
         hole = self.target_rect()
         step = self.current()
-        done = step.done is None or bool(self._safe(step.done))
+        done = step.key in self.completed_steps or step.done is None or bool(self._safe(step.done))
+        if done:
+            self.completed_steps.add(step.key)
         self.next.setEnabled(done)
         if step.done is not None:
             self.status.setText("✓ Nice!" if done else "Your turn — the step unlocks when you do it.")
             self.status.show()
         else:
             self.status.hide()
-        if hole != self.hole or not self.mask().boundingRect():
-            self.hole = hole
-            self.update_mask()
-            self.place_callout()
-            self.update()
+        self.hole = hole
+        self.place_callout()
+        self.update_mask()
+        self.update()
         self.raise_()
 
     @staticmethod
@@ -330,9 +365,13 @@ class TourOverlay(QWidget):
             path = QPainterPath()
             path.addRoundedRect(QRectF(self.hole), 12, 12)
             region = region.subtracted(QRegion(path.toFillPolygon().toPolygon()))
+        # Large targets (Home/editor) can contain the callout. Keep the card
+        # inside the mask so its Next/Skip buttons remain visible and clickable.
+        region = region.united(QRegion(self.callout.geometry()))
         self.setMask(region)
 
     def place_callout(self):
+        self.callout.setFixedWidth(max(220, min(360, self.width() - 24)))
         self.callout.adjustSize()
         cw, ch = self.callout.width(), self.callout.height()
         W, H = self.width(), self.height()

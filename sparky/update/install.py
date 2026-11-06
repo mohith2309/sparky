@@ -192,7 +192,7 @@ ROOT={_q(target)}
 for i in $(seq 1 240); do kill -0 "$PID" 2>/dev/null || break; sleep 0.25; done
 TMP="$(mktemp -d)"
 if tar -xzf {_q(artifact)} -C "$TMP" && [ -d "$TMP/Sparky/app" ]; then
-  rm -rf "$ROOT/app.old" && mv "$ROOT/app" "$ROOT/app.old" && cp -R "$TMP/Sparky/app" "$ROOT/app" \\
+  rm -rf "$ROOT/app.old" && mv "$ROOT/app" "$ROOT/app.old" && cp -a "$TMP/Sparky/app" "$ROOT/app" \\
     && cp "$TMP/Sparky/sparky" "$ROOT/sparky" && chmod +x "$ROOT/sparky" && rm -rf "$ROOT/app.old" \\
     && echo "ok $(date)" > {_q(log)} \\
     || {{ [ -d "$ROOT/app.old" ] && rm -rf "$ROOT/app" && mv "$ROOT/app.old" "$ROOT/app"; echo "failed $(date)" > {_q(log)}; }}

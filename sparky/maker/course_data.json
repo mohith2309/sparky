@@ -1,0 +1,275 @@
+[
+  {
+    "id": "barrier",
+    "title": "Build a smart barrier",
+    "description": "Design an arm, wire its controller, and test a servo-driven mechanism.",
+    "steps": [
+      {
+        "id": "shape",
+        "title": "1. Shape the mechanism",
+        "workspace": "Design",
+        "instruction": "Create a rectangular base and a longer arm. Give both sketches a depth. Select a part to edit its dimensions and position.",
+        "hint": "A base 40 × 40 × 35 mm and arm 100 × 10 × 5 mm make a good start."
+      },
+      {
+        "id": "wire",
+        "title": "2. Connect the controller",
+        "workspace": "Wire",
+        "instruction": "Add an Uno, potentiometer and servo. Wire both VCC pins to 5V and both grounds to GND. Connect the knob OUT to A0 and servo SIG to D9. Check wiring.",
+        "hint": "Click a pin, then the second pin to add a wire. Every sensor needs a power and return path."
+      },
+      {
+        "id": "code",
+        "title": "3. Read the knob",
+        "workspace": "Code",
+        "instruction": "Read analog A0 into knob, then command servo D9 to knob * 180. Run a hardware step and inspect the actual analog value.",
+        "hint": "Analog readings use 0 to 1. Multiply by 180 to get degrees."
+      },
+      {
+        "id": "joint",
+        "title": "4. Make the arm move",
+        "workspace": "Move",
+        "instruction": "Create a hinge from the base to the arm. Attach the servo to that joint and set its pivot and axis. Swing it with Try it, then run it on the Test page.",
+        "hint": "For the starter barrier, pivot is (0, 0, 35) mm and axis is (0, -1, 0)."
+      },
+      {
+        "id": "test",
+        "title": "5. Test and keep your work",
+        "workspace": "Test",
+        "instruction": "Run the simulation long enough for the arm to settle. Check that it reaches the requested angle and stays within its limits. Save the whole project.",
+        "hint": "Disconnect servo power and run again: a powered control signal alone cannot drive the arm."
+      }
+    ]
+  },
+  {
+    "id": "rover",
+    "title": "Build an obstacle-avoiding rover",
+    "description": "Drive two motors, sense the road ahead and steer around obstacles.",
+    "starter": "rover",
+    "steps": [
+      {
+        "id": "shape",
+        "title": "1. Shape the chassis",
+        "workspace": "Design",
+        "instruction": "Give the rover a chassis and two wheels: three solid parts. Select a part to change its size or position, then orbit to check that the wheels sit beside the chassis.",
+        "hint": "The starter chassis is 160 × 120 × 30 mm and each wheel is a circle of radius 35 mm extruded 20 mm, turned 90° about X."
+      },
+      {
+        "id": "drive-wire",
+        "title": "2. Wire two motors",
+        "workspace": "Wire",
+        "instruction": "Each wheel motor needs its own powered driver: VCC and VM to 5V, GND to GND, IN1, IN2 and EN to Uno pins, OUT1 and OUT2 to the motor terminals. Check wiring.",
+        "hint": "EN must be a PWM pin (D5 or D6) so code can set the speed. Swapping OUT1 and OUT2 reverses that wheel."
+      },
+      {
+        "id": "sonar-wire",
+        "title": "3. Give it eyes",
+        "workspace": "Wire",
+        "instruction": "Wire the distance sensor: VCC to 5V, GND to GND, TRIG to D7 and ECHO to D8. Check wiring and confirm the sensor is powered.",
+        "hint": "An ultrasonic sensor times an echo. TRIG starts a ping and ECHO reports how long the sound took to return."
+      },
+      {
+        "id": "sense-code",
+        "title": "4. Measure the road",
+        "workspace": "Code",
+        "instruction": "Add read distance D7 D8 into gap as the first line and run one hardware step. Inspect gap: it is the distance ahead in centimetres.",
+        "hint": "Change the sensor value in Wire (in millimetres) and run again to see gap change."
+      },
+      {
+        "id": "avoid",
+        "title": "5. Avoid every obstacle",
+        "workspace": "Test",
+        "instruction": "Use if gap < 35 … else … end so the rover turns when something is close and drives forward otherwise. Run the rover arena until it travels 1.5 m without a bump, then save.",
+        "hint": "To spin right, drive the left wheel forward and the right wheel backward. Lower the speed if it turns too late."
+      }
+    ]
+  },
+  {
+    "id": "sketch-shape",
+    "title": "Sketch & shape",
+    "description": "Turn dimensions into editable solids.",
+    "starter": "blank",
+    "steps": [
+      {
+        "id": "shape",
+        "title": "1. Extrude your first sketch",
+        "workspace": "Design",
+        "instruction": "Add a rectangle. Set width to 60 mm, height to 40 mm and depth to 10 mm. Then orbit the model to see all six faces.",
+        "hint": "Extrusion gives a flat sketch depth. All dimensions here are millimetres."
+      },
+      {
+        "id": "constraint",
+        "title": "2. Give a dimension a rule",
+        "workspace": "Design",
+        "instruction": "Select the rectangle, choose width under Lock a size and enter 80. Press Lock this size, then inspect the updated solid and volume.",
+        "hint": "A dimensional constraint is stored with the sketch so the design remains editable."
+      },
+      {
+        "id": "transform",
+        "title": "3. Place a second part",
+        "workspace": "Design",
+        "instruction": "Add a circle and extrude it. Change one part’s X position or rotation so the two parts have different placements. Orbit to inspect the relationship.",
+        "hint": "Select a part in the list before applying its transform. Undo lets you explore safely."
+      }
+    ]
+  },
+  {
+    "id": "circuits-signals",
+    "title": "Circuits & signals",
+    "description": "Follow power, current and changing sensor signals.",
+    "starter": "circuit",
+    "steps": [
+      {
+        "id": "wire",
+        "title": "1. Close the LED circuit",
+        "workspace": "Wire",
+        "instruction": "Connect Uno 5V to resistor 1, resistor 2 to LED A, and LED K to Uno GND. Check wiring and find the lit LED.",
+        "hint": "Anode A points toward positive power. Crossing a wire does not connect it: join actual pins."
+      },
+      {
+        "id": "current",
+        "title": "2. Control the current",
+        "workspace": "Wire",
+        "instruction": "Set the resistor to 220 ohms and check again. Read the LED current. Raise the resistance and notice the lower current; stay below 25 mA.",
+        "hint": "The teaching LED model drops about 2 V. The remaining voltage is dropped across the resistor."
+      },
+      {
+        "id": "sensor",
+        "title": "3. Read a changing voltage",
+        "workspace": "Wire",
+        "instruction": "Add a potentiometer. Connect VCC to 5V, GND to ground, and OUT to Uno A0. Change its value between 0 and 1 and inspect the OUT voltage.",
+        "hint": "At value 0.5, a correctly powered knob gives about 2.5 V at OUT."
+      }
+    ]
+  },
+  {
+    "id": "code-control",
+    "title": "Code & control",
+    "description": "Translate sensor values into bounded commands.",
+    "starter": "controller",
+    "steps": [
+      {
+        "id": "sensor-code",
+        "title": "1. Read the real knob",
+        "workspace": "Code",
+        "instruction": "Write read analog A0 into knob and run one hardware step. Inspect the variable. Change the knob value in Wire and run again.",
+        "hint": "Analog input is normalized: 0 V is 0 and 5 V is 1. A floating pin is an error to fix in Wire."
+      },
+      {
+        "id": "code",
+        "title": "2. Command a servo",
+        "workspace": "Code",
+        "instruction": "Add servo D9 to knob * 180. Run the step. Confirm the powered servo receives a target in degrees through its SIG wire.",
+        "hint": "Expressions support variables, numbers, parentheses and +, -, *, /. No arbitrary Python code runs here."
+      },
+      {
+        "id": "digital",
+        "title": "3. Switch the indicator",
+        "workspace": "Code",
+        "instruction": "Add write D13 high to light the wired indicator. Try low, then high again. Inspect the LED state after running.",
+        "hint": "A digital output supplies 0 or 5 V. The LED still needs a resistor and return path."
+      }
+    ]
+  },
+  {
+    "id": "mechanisms-motion",
+    "title": "Mechanisms & motion",
+    "description": "Connect editable parts, joints and authored motion.",
+    "starter": "mechanism",
+    "steps": [
+      {
+        "id": "joint",
+        "title": "1. Attach an arm",
+        "workspace": "Move",
+        "instruction": "Choose the base as parent and arm as moving part. Add a hinge with pivot (0, 0, 35), axis (0, -1, 0) and limits 0 to 90 degrees. Map its actuator to the servo.",
+        "hint": "The pivot and axis define the movement. A part can have only one parent to avoid an ambiguous assembly."
+      },
+      {
+        "id": "animation",
+        "title": "2. Author two keyframes",
+        "workspace": "Move",
+        "instruction": "Choose that hinge. Set a start angle of 0, end angle of 90 and 3 seconds, then press Animate this hinge. Drag the timeline, then play.",
+        "hint": "Authored animation previews your intended movement. It is separate from controller code and physics test evidence."
+      },
+      {
+        "id": "test",
+        "title": "3. Check the real mechanism",
+        "workspace": "Test",
+        "instruction": "Add range and target checks, then press Run all tests. Run the powered controller and physics scenario, inspect the recorded results, then save the project.",
+        "hint": "If the servo is unpowered, it cannot hold the target. The physics engine includes gravity and contacts."
+      }
+    ]
+  },
+  {
+    "id": "print-build",
+    "title": "Print & build",
+    "description": "Prepare a dimensioned, portable part for fabrication.",
+    "starter": "blank",
+    "steps": [
+      {
+        "id": "shape",
+        "title": "1. Design a useful part",
+        "workspace": "Design",
+        "instruction": "Create a rectangle or circle and choose dimensions for a small physical object. Add depth so it becomes a solid, then inspect the bounds in millimetres.",
+        "hint": "Start with a small spacer or plate. Bounds report overall dimensions after transforms."
+      },
+      {
+        "id": "constraint",
+        "title": "2. Preserve a critical size",
+        "workspace": "Design",
+        "instruction": "Constrain a width, height or radius that matters to the part’s fit. Check the rebuilt dimensions before exporting.",
+        "hint": "An exact source dimension is more useful than trying to measure a picture."
+      },
+      {
+        "id": "export",
+        "title": "3. Export and keep the source",
+        "workspace": "Design",
+        "instruction": "Export the selected part as STL for a slicer or STEP from the CAD runtime for editable engineering exchange. Save the maker project too.",
+        "hint": "STL stores the surface. The maker project preserves sketches, dimensions and feature history for later edits."
+      }
+    ]
+  },
+  {
+    "id": "own-invention",
+    "title": "Your own invention",
+    "description": "Connect design, sensing and control in a complete project.",
+    "starter": "blank",
+    "steps": [
+      {
+        "id": "shape",
+        "title": "1. Build two purposeful parts",
+        "workspace": "Design",
+        "instruction": "Choose a simple mechanism such as a flag, lid or barrier. Model a base and moving part with useful dimensions.",
+        "hint": "Keep the first design small enough to explain in one sentence: a sensor changes something that moves."
+      },
+      {
+        "id": "wire",
+        "title": "2. Give it a sensor and actuator",
+        "workspace": "Wire",
+        "instruction": "Wire an Uno, potentiometer and servo with power, ground and separate signal pins. Check wiring before writing the controller.",
+        "hint": "Use A0 for the knob and D9 for the servo while learning, so the reference program is easy to compare."
+      },
+      {
+        "id": "code",
+        "title": "3. Make the connection in code",
+        "workspace": "Code",
+        "instruction": "Read the sensor into a variable and calculate a bounded servo angle. Run a hardware step and inspect the observed values.",
+        "hint": "Try a narrower range, such as knob * 90, if your mechanism should only turn a quarter turn."
+      },
+      {
+        "id": "joint",
+        "title": "4. Assemble the mechanism",
+        "workspace": "Move",
+        "instruction": "Create a hinge between the two parts and map the servo. Set a meaningful pivot, axis and angle limits.",
+        "hint": "Use the 3D view to inspect both endpoints of the movement before building physical parts."
+      },
+      {
+        "id": "test",
+        "title": "5. Prove and preserve it",
+        "workspace": "Test",
+        "instruction": "Add checks for the intended range and target, run the scenario and inspect results. Give the project a useful name and save it.",
+        "hint": "A saved passing test is evidence for this model and scenario. Physical construction still needs its own verification."
+      }
+    ]
+  }
+]

@@ -1,0 +1,498 @@
+{
+  "format": "sparky-maker",
+  "schemaVersion": 1,
+  "id": "format-additions",
+  "name": "Format additions",
+  "units": "mm",
+  "revision": 3,
+  "createdAt": "2026-11-01T17:56:39.344Z",
+  "updatedAt": "2026-11-01T17:56:39.353Z",
+  "sketches": [
+    {
+      "id": "0eab0762-4331-41a2-a7ea-ffe64b044876",
+      "name": "Rectangle 1",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "689decc3-c8b5-4ffa-be74-11d63d580688",
+          "type": "rectangle",
+          "x": 0,
+          "y": 0,
+          "width": 40,
+          "height": 40
+        }
+      ],
+      "constraints": []
+    },
+    {
+      "id": "2ba53beb-9a92-4a7a-89ec-a076effe6e3b",
+      "name": "Rectangle 2",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "ad7165a5-d9ab-472b-953a-7469c3d4ddc5",
+          "type": "rectangle",
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 10
+        }
+      ],
+      "constraints": []
+    },
+    {
+      "id": "hex-sketch",
+      "name": "Hex nut",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "hex",
+          "type": "polygon",
+          "x": 0,
+          "y": 60,
+          "radius": 15,
+          "sides": 6
+        }
+      ],
+      "constraints": [
+        {
+          "entityId": "hex",
+          "property": "radius",
+          "value": 15
+        }
+      ]
+    }
+  ],
+  "solids": [
+    {
+      "id": "1a18368b-a24e-4d82-aa5b-77d3b5500c40",
+      "name": "Base",
+      "sketchId": "0eab0762-4331-41a2-a7ea-ffe64b044876",
+      "operation": "extrude",
+      "depth": 35,
+      "position": [
+        -20,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#7b9d6f"
+    },
+    {
+      "id": "f6afd21a-0bae-48a3-82ba-36ccc0a464ec",
+      "name": "Barrier arm",
+      "sketchId": "2ba53beb-9a92-4a7a-89ec-a076effe6e3b",
+      "operation": "extrude",
+      "depth": 5,
+      "position": [
+        55,
+        0,
+        35
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757"
+    },
+    {
+      "id": "hex-nut",
+      "name": "Hex nut",
+      "sketchId": "hex-sketch",
+      "operation": "extrude",
+      "depth": 10,
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#6a9bcc"
+    },
+    {
+      "id": "forearm",
+      "name": "Fore arm",
+      "sketchId": "2ba53beb-9a92-4a7a-89ec-a076effe6e3b",
+      "operation": "extrude",
+      "depth": 5,
+      "position": [
+        115,
+        0,
+        45
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757"
+    }
+  ],
+  "circuit": {
+    "components": [
+      {
+        "id": "7d59cc55-d403-4f87-9fbb-0b6bd8a38b21",
+        "kind": "uno",
+        "name": "Arduino Uno",
+        "position": [
+          30,
+          70
+        ],
+        "properties": {}
+      },
+      {
+        "id": "1c621dc6-6f91-4d9a-9b53-bb193860bef1",
+        "kind": "potentiometer",
+        "name": "Potentiometer",
+        "position": [
+          300,
+          40
+        ],
+        "properties": {
+          "value": 0.5,
+          "resistance": 10000
+        }
+      },
+      {
+        "id": "fe077f95-00ba-4255-9784-94a6bdd241aa",
+        "kind": "servo",
+        "name": "Servo",
+        "position": [
+          300,
+          200
+        ],
+        "properties": {
+          "angle": 90
+        }
+      },
+      {
+        "id": "3278dad0-4168-4770-af66-9c382acb3e99",
+        "kind": "resistor",
+        "name": "Resistor",
+        "position": [
+          500,
+          50
+        ],
+        "properties": {
+          "resistance": 220
+        }
+      },
+      {
+        "id": "b27c9a72-59ea-47f1-8208-0ff588a29bdf",
+        "kind": "led",
+        "name": "LED",
+        "position": [
+          500,
+          200
+        ],
+        "properties": {}
+      },
+      {
+        "id": "ldr",
+        "kind": "photoresistor",
+        "name": "Light sensor",
+        "position": [
+          300,
+          220
+        ],
+        "properties": {
+          "value": 0.5
+        }
+      },
+      {
+        "id": "ldr-pulldown",
+        "kind": "resistor",
+        "name": "10k pull-down",
+        "position": [
+          360,
+          220
+        ],
+        "properties": {
+          "resistance": 10000
+        }
+      }
+    ],
+    "wires": [
+      {
+        "id": "d071b4d6-bd99-4871-9dc0-e5f7ca695e1b",
+        "from": {
+          "componentId": "7d59cc55-d403-4f87-9fbb-0b6bd8a38b21",
+          "pin": "5V"
+        },
+        "to": {
+          "componentId": "1c621dc6-6f91-4d9a-9b53-bb193860bef1",
+          "pin": "VCC"
+        },
+        "color": "#df715a"
+      },
+      {
+        "id": "8a97ba82-378b-433b-b3ca-abfa484b8901",
+        "from": {
+          "componentId": "7d59cc55-d403-4f87-9fbb-0b6bd8a38b21",
+          "pin": "GND"
+        },
+        "to": {
+          "componentId": "1c621dc6-6f91-4d9a-9b53-bb193860bef1",
+          "pin": "GND"
+        },
+        "color": "#52657b"
+      },
+      {
+        "id": "7e135e23-5ce9-450a-8438-48f8f83f3a91",
+        "from": {
+          "componentId": "7d59cc55-d403-4f87-9fbb-0b6bd8a38b21",
+          "pin": "5V"
+        },
+        "to": {
+          "componentId": "fe077f95-00ba-4255-9784-94a6bdd241aa",
+          "pin": "VCC"
+        },
+        "color": "#df715a"
+      },
+      {
+        "id": "b0fc18b4-b7f7-44b8-a809-55a20f3a52b8",
+        "from": {
+          "componentId": "7d59cc55-d403-4f87-9fbb-0b6bd8a38b21",
+          "pin": "GND"
+        },
+        "to": {
+          "componentId": "fe077f95-00ba-4255-9784-94a6bdd241aa",
+          "pin": "GND"
+        },
+        "color": "#52657b"
+      },
+      {
+        "id": "789bc2cb-316e-4f79-9147-b8632cd8e115",
+        "from": {
+          "componentId": "7d59cc55-d403-4f87-9fbb-0b6bd8a38b21",
+          "pin": "A0"
+        },
+        "to": {
+          "componentId": "1c621dc6-6f91-4d9a-9b53-bb193860bef1",
+          "pin": "OUT"
+        },
+        "color": "#7b9d6f"
+      },
+      {
+        "id": "00f23ccc-d96b-43b4-ad0e-fb1757786ef5",
+        "from": {
+          "componentId": "7d59cc55-d403-4f87-9fbb-0b6bd8a38b21",
+          "pin": "D9"
+        },
+        "to": {
+          "componentId": "fe077f95-00ba-4255-9784-94a6bdd241aa",
+          "pin": "SIG"
+        },
+        "color": "#b39ae6"
+      },
+      {
+        "id": "a61ba52a-dcac-415f-991a-a1d730d5f1fc",
+        "from": {
+          "componentId": "7d59cc55-d403-4f87-9fbb-0b6bd8a38b21",
+          "pin": "D13"
+        },
+        "to": {
+          "componentId": "3278dad0-4168-4770-af66-9c382acb3e99",
+          "pin": "1"
+        },
+        "color": "#d97757"
+      },
+      {
+        "id": "55e40ac3-ef18-4f7c-80f2-3353807ce6d2",
+        "from": {
+          "componentId": "3278dad0-4168-4770-af66-9c382acb3e99",
+          "pin": "2"
+        },
+        "to": {
+          "componentId": "b27c9a72-59ea-47f1-8208-0ff588a29bdf",
+          "pin": "A"
+        },
+        "color": "#d97757"
+      },
+      {
+        "id": "59efebad-4586-45e2-babb-a34d854d6c25",
+        "from": {
+          "componentId": "b27c9a72-59ea-47f1-8208-0ff588a29bdf",
+          "pin": "K"
+        },
+        "to": {
+          "componentId": "7d59cc55-d403-4f87-9fbb-0b6bd8a38b21",
+          "pin": "GND"
+        },
+        "color": "#52657b"
+      },
+      {
+        "id": "w-ldr-power",
+        "from": {
+          "componentId": "7d59cc55-d403-4f87-9fbb-0b6bd8a38b21",
+          "pin": "5V"
+        },
+        "to": {
+          "componentId": "ldr",
+          "pin": "1"
+        }
+      },
+      {
+        "id": "w-ldr-a1",
+        "from": {
+          "componentId": "ldr",
+          "pin": "2"
+        },
+        "to": {
+          "componentId": "7d59cc55-d403-4f87-9fbb-0b6bd8a38b21",
+          "pin": "A1"
+        }
+      },
+      {
+        "id": "w-ldr-divider",
+        "from": {
+          "componentId": "ldr",
+          "pin": "2"
+        },
+        "to": {
+          "componentId": "ldr-pulldown",
+          "pin": "1"
+        }
+      },
+      {
+        "id": "w-ldr-ground",
+        "from": {
+          "componentId": "ldr-pulldown",
+          "pin": "2"
+        },
+        "to": {
+          "componentId": "7d59cc55-d403-4f87-9fbb-0b6bd8a38b21",
+          "pin": "GND"
+        }
+      }
+    ]
+  },
+  "robot": {
+    "joints": [
+      {
+        "id": "44f31eb3-b2db-4415-9b2c-82a0bf2b3542",
+        "name": "Barrier hinge",
+        "type": "hinge",
+        "parentId": "1a18368b-a24e-4d82-aa5b-77d3b5500c40",
+        "childId": "f6afd21a-0bae-48a3-82ba-36ccc0a464ec",
+        "origin": [
+          0,
+          0,
+          35
+        ],
+        "axis": [
+          0,
+          -1,
+          0
+        ],
+        "limits": [
+          0,
+          90
+        ],
+        "actuatorId": "fe077f95-00ba-4255-9784-94a6bdd241aa"
+      },
+      {
+        "id": "elbow",
+        "name": "Elbow",
+        "parentId": "f6afd21a-0bae-48a3-82ba-36ccc0a464ec",
+        "childId": "forearm",
+        "type": "hinge",
+        "axis": [
+          1,
+          0,
+          0
+        ],
+        "origin": [
+          115,
+          0,
+          45
+        ],
+        "limits": [
+          -45,
+          90
+        ]
+      }
+    ],
+    "scenario": {
+      "gravity": -9.81,
+      "duration": 5
+    },
+    "tests": [
+      {
+        "name": "Arm stays within safe range",
+        "kind": "angle_range",
+        "jointId": "44f31eb3-b2db-4415-9b2c-82a0bf2b3542",
+        "minimum": -3,
+        "maximum": 95
+      },
+      {
+        "name": "Arm reaches 90 degrees",
+        "kind": "reaches_angle",
+        "jointId": "44f31eb3-b2db-4415-9b2c-82a0bf2b3542",
+        "target": 90,
+        "tolerance": 5
+      }
+    ]
+  },
+  "code": {
+    "language": "sparky",
+    "source": "# Read the wired knob and position the barrier.\nread analog A0 into knob\nservo D9 to knob * 180\nwrite D13 high\nread analog A1 into light\n"
+  },
+  "courses": {
+    "completed": []
+  },
+  "appearance": {
+    "theme": "daylight",
+    "accent": "#d97757"
+  },
+  "extensions": {
+    "animation": {
+      "jointId": "44f31eb3-b2db-4415-9b2c-82a0bf2b3542",
+      "duration": 3,
+      "start": 0,
+      "end": 0,
+      "easing": "smooth",
+      "tracks": [
+        {
+          "jointId": "44f31eb3-b2db-4415-9b2c-82a0bf2b3542",
+          "keyframes": [
+            {
+              "time": 0,
+              "angle": 0
+            },
+            {
+              "time": 1.5,
+              "angle": 90
+            },
+            {
+              "time": 3,
+              "angle": 0
+            }
+          ]
+        },
+        {
+          "jointId": "elbow",
+          "keyframes": [
+            {
+              "time": 0,
+              "angle": 0
+            },
+            {
+              "time": 3,
+              "angle": -45
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

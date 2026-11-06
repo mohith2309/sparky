@@ -1,0 +1,22 @@
+<svg width="304" height="102" viewBox="0 0 304 102" fill="none" xmlns="http://www.w3.org/2000/svg">
+<title>Obstacle rover: a two-wheeled rover steering around a block</title>
+<g stroke="#E2DED2" stroke-width="0.6">
+<path d="M8 20H296M8 40H296M8 60H296M8 80H296"/>
+<path d="M40 6V96M80 6V96M120 6V96M160 6V96M200 6V96M240 6V96M280 6V96"/>
+</g>
+<path d="M30 70C70 70 92 70 118 62C146 53 150 30 182 26C214 22 236 34 262 30" stroke="#D97757" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="1 6"/>
+<rect x="150" y="54" width="44" height="34" rx="4" fill="#77925D"/>
+<rect x="150" y="54" width="44" height="8" rx="3" fill="#91A77B"/>
+<rect x="154" y="80" width="36" height="8" rx="2" fill="#667D50"/>
+<g transform="rotate(-12 236 40)">
+<path d="M262 35L290 27M262 40H292M262 45L290 53" stroke="#D97757" stroke-opacity="0.55" stroke-width="1.4" stroke-linecap="round"/>
+<rect x="216" y="18" width="20" height="8" rx="3" fill="#141413"/>
+<rect x="216" y="54" width="20" height="8" rx="3" fill="#141413"/>
+<rect x="208" y="24" width="50" height="32" rx="9" fill="#D97757"/>
+<rect x="212" y="27" width="40" height="8" rx="4" fill="#E9A184"/>
+<rect x="252" y="31" width="9" height="18" rx="3" fill="#AF5F45"/>
+<circle cx="257" cy="35" r="2.6" fill="#FFFEFB"/>
+<circle cx="257" cy="45" r="2.6" fill="#FFFEFB"/>
+</g>
+<circle cx="30" cy="70" r="4" fill="#141413"/>
+</svg>

@@ -1,0 +1,324 @@
+{
+  "format": "sparky-maker",
+  "schemaVersion": 1,
+  "id": "7176384b-70fb-4367-8acf-8a2f9903c4dc",
+  "name": "Patterns and mirror",
+  "units": "mm",
+  "revision": 15,
+  "createdAt": "2026-11-05T08:38:27.150Z",
+  "updatedAt": "2026-11-05T08:38:27.163Z",
+  "sketches": [
+    {
+      "id": "b3a9c4f9-5d4f-43b0-9d06-dc8300d5c0f1",
+      "name": "Rectangle 1",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "28f55ba2-6afb-4262-9d52-6a15d5c8b77f",
+          "type": "rectangle",
+          "x": 0,
+          "y": 0,
+          "width": 10,
+          "height": 10
+        }
+      ],
+      "constraints": []
+    },
+    {
+      "id": "296b41db-1b60-4ec8-943f-8331a0fec097",
+      "name": "Rectangle 2",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "35d4f210-78c2-425e-bf25-c3abf18766c8",
+          "type": "rectangle",
+          "x": 0,
+          "y": 0,
+          "width": 10,
+          "height": 10
+        }
+      ],
+      "constraints": []
+    },
+    {
+      "id": "ca30a3b3-8bd1-4293-9027-e883a0455e02",
+      "name": "Circle 3",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "1da14441-d195-4d1f-af63-a5688708e67c",
+          "type": "circle",
+          "x": 0,
+          "y": 0,
+          "radius": 3
+        }
+      ],
+      "constraints": []
+    },
+    {
+      "id": "49f2ba24-4576-4766-bfa5-d05d5df5bd70",
+      "name": "Circle 4",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "71e8fe11-7c57-4d0d-91bd-ed026b1d84c2",
+          "type": "circle",
+          "x": 0,
+          "y": 0,
+          "radius": 3
+        }
+      ],
+      "constraints": []
+    },
+    {
+      "id": "bb3bde5b-bf67-422d-a03d-44b0b7527e3e",
+      "name": "Rectangle 5",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "6f576aca-1d90-469b-a3cc-2106758aede5",
+          "type": "rectangle",
+          "x": 0,
+          "y": 0,
+          "width": 20,
+          "height": 10
+        }
+      ],
+      "constraints": []
+    }
+  ],
+  "solids": [
+    {
+      "id": "bf502fb3-4527-420a-b0ee-cd1e843da318",
+      "name": "Rectangle 1",
+      "sketchId": "b3a9c4f9-5d4f-43b0-9d06-dc8300d5c0f1",
+      "operation": "extrude",
+      "depth": 10,
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757"
+    },
+    {
+      "id": "0d907b11-021d-4281-b7a3-c5d9592a9a63",
+      "name": "Patterned Rectangle 1",
+      "operation": "pattern",
+      "operands": [
+        "bf502fb3-4527-420a-b0ee-cd1e843da318"
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757",
+      "pattern": "linear",
+      "count": 4,
+      "offset": [
+        15,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "0f1d5d6c-e7b2-4fe3-aa2d-7f0954c98303",
+      "name": "Rectangle 2",
+      "sketchId": "296b41db-1b60-4ec8-943f-8331a0fec097",
+      "operation": "extrude",
+      "depth": 10,
+      "position": [
+        0,
+        30,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757"
+    },
+    {
+      "id": "14f9c2d8-070c-42e7-94c6-b3d272c2b6dc",
+      "name": "Patterned Rectangle 2",
+      "operation": "pattern",
+      "operands": [
+        "0f1d5d6c-e7b2-4fe3-aa2d-7f0954c98303"
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757",
+      "pattern": "linear",
+      "count": 3,
+      "offset": [
+        5,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "da412f69-8876-4659-aa7d-2a253026b4d0",
+      "name": "Circle 3",
+      "sketchId": "ca30a3b3-8bd1-4293-9027-e883a0455e02",
+      "operation": "extrude",
+      "depth": 5,
+      "position": [
+        20,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757"
+    },
+    {
+      "id": "a7b411db-c424-4423-ba77-eff810cbc43f",
+      "name": "Patterned Circle 3",
+      "operation": "pattern",
+      "operands": [
+        "da412f69-8876-4659-aa7d-2a253026b4d0"
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757",
+      "pattern": "circular",
+      "count": 6,
+      "axis": "Z",
+      "angle": 360
+    },
+    {
+      "id": "20325609-8038-4fba-bd12-7a040ae5ba05",
+      "name": "Circle 4",
+      "sketchId": "49f2ba24-4576-4766-bfa5-d05d5df5bd70",
+      "operation": "extrude",
+      "depth": 5,
+      "position": [
+        0,
+        20,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757"
+    },
+    {
+      "id": "e3888623-ed00-4c97-aef0-d43fde7d00cb",
+      "name": "Patterned Circle 4",
+      "operation": "pattern",
+      "operands": [
+        "20325609-8038-4fba-bd12-7a040ae5ba05"
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757",
+      "pattern": "circular",
+      "count": 2,
+      "axis": "X",
+      "angle": 90
+    },
+    {
+      "id": "0d2e8dea-1a56-40b8-ab4c-779a55a8733e",
+      "name": "Rectangle 5",
+      "sketchId": "bb3bde5b-bf67-422d-a03d-44b0b7527e3e",
+      "operation": "extrude",
+      "depth": 10,
+      "position": [
+        5,
+        -30,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757"
+    },
+    {
+      "id": "5f4011a1-bd79-4ca8-bab5-37f68e48d3b1",
+      "name": "Mirrored Rectangle 5",
+      "operation": "mirror",
+      "operands": [
+        "0d2e8dea-1a56-40b8-ab4c-779a55a8733e"
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757",
+      "plane": "YZ"
+    }
+  ],
+  "circuit": {
+    "components": [],
+    "wires": []
+  },
+  "robot": {
+    "joints": [],
+    "scenario": {
+      "gravity": -9.81,
+      "duration": 5
+    },
+    "tests": []
+  },
+  "code": {
+    "language": "sparky",
+    "source": ""
+  },
+  "courses": {
+    "completed": []
+  },
+  "appearance": {
+    "theme": "daylight",
+    "accent": "#d97757"
+  },
+  "extensions": {}
+}

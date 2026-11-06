@@ -199,7 +199,8 @@ wait_for(lambda: not win.is_running(), 5)
 # the Debug stop is interactive in both Kid and Pro mode
 for mode in ("kid", "pro"):
     win.set_mode(mode)
-    win.start_tour()
+    # The default tour is the short first path; Debug is a replayable part.
+    win.start_tour(["debug"])
     tour = win.tour
     tour.go(next(i for i, step in enumerate(tour.steps) if step.key == "debug"))
     pump()

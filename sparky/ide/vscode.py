@@ -15,6 +15,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
+from xml.parsers.expat import ExpatError
 
 from ..paths import USER_DIR
 
@@ -72,6 +73,42 @@ def _safe_join(root, relative):
     return root / relative
 
 
+def _inside(root, relative):
+    """root/relative, but never a file outside root (no "..", no absolute paths, no links out)."""
+    if not isinstance(relative, str) or not relative:
+        raise ExtensionError("unsafe path in extension")
+    path = _safe_join(root, relative)
+    if not path.resolve().is_relative_to(root.resolve()):
+        raise ExtensionError(f"unsafe path in extension: {relative}")
+    return path
+
+
+# The publisher and name come from the .vsix itself, so anyone can write anything
+# there. Marketplace names use letters, digits and - _ + $ ~ only: no dots and no
+# slashes, so "<publisher>.<name>" is always one folder right inside VSCODE_DIR.
+_NAME_PART = re.compile(r"[A-Za-z0-9][A-Za-z0-9_+$~-]{0,99}")
+
+
+def _name_part(value, what):
+    if not isinstance(value, str) or not _NAME_PART.fullmatch(value):
+        raise ExtensionError(f"That extension's {what} isn't a valid extension name.")
+    return value
+
+
+def _member(path):
+    """The zip member "extension/<path>" for a path in package.json, or None if it points outside."""
+    member = posixpath.normpath("extension/" + path.replace("\\", "/").lstrip("./"))
+    return member if member.startswith("extension/") else None
+
+
+def _contributions(contributes, kind):
+    entries = contributes.get(kind) if isinstance(contributes, dict) else None
+    if not isinstance(entries, list):
+        return []
+    return [e for e in entries if isinstance(e, dict) and isinstance(e.get("path"), str)
+            and e["path"] and _member(e["path"])]
+
+
 def install_vsix(vsix_path):
     """Install themes and snippets from a .vsix. Returns the extension summary."""
     try:
@@ -83,31 +120,45 @@ def install_vsix(vsix_path):
             manifest = parse_jsonc(archive.read("extension/package.json").decode("utf-8-sig"))
         except KeyError:
             raise ExtensionError("That .vsix has no extension/package.json.")
-        publisher = manifest.get("publisher", "unknown")
-        name = manifest.get("name", Path(vsix_path).stem)
+        except (ValueError, UnicodeDecodeError):
+            raise ExtensionError("That .vsix has a damaged extension/package.json.")
+        if not isinstance(manifest, dict):
+            raise ExtensionError("That .vsix has a damaged extension/package.json.")
+        fallback = re.sub(r"[^A-Za-z0-9]+", "-", Path(vsix_path).stem).strip("-") or "extension"
+        publisher = _name_part(manifest.get("publisher", "unknown"), "publisher")
+        name = _name_part(manifest.get("name", fallback), "name")
         ext_id = f"{publisher}.{name}".lower()
         contributes = manifest.get("contributes", {})
-        themes = [t for t in contributes.get("themes", []) if t.get("path")]
-        snippets = [s for s in contributes.get("snippets", []) if s.get("path")]
+        themes = _contributions(contributes, "themes")
+        snippets = _contributions(contributes, "snippets")
         if not themes and not snippets:
             raise ExtensionError(f'"{manifest.get("displayName", name)}" has no color '
                                  "themes or snippets — Sparky can use only those.")
 
-        target = VSCODE_DIR / ext_id
+        VSCODE_DIR.mkdir(parents=True, exist_ok=True)
+        target = _inside(VSCODE_DIR, ext_id)
+        if target.parent.resolve() != VSCODE_DIR.resolve() or target.is_symlink():
+            raise ExtensionError(f"unsafe path in extension: {ext_id}")
         if target.exists():
             shutil.rmtree(target)
         target.mkdir(parents=True)
-        wanted = {posixpath.normpath("extension/" + x["path"].lstrip("./"))
-                  for x in themes + snippets}
+        wanted = {_member(x["path"]) for x in themes + snippets}
         names = set(archive.namelist())
 
         def copy(member):
             info = archive.getinfo(member)
             if info.file_size > MAX_FILE:
                 raise ExtensionError(f"{member} is too big to be a theme or snippet file.")
-            dest = _safe_join(target, member[len("extension/"):])
+            dest = _inside(target, member[len("extension/"):])
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(archive.read(member))
+
+        def copy_next_to(member, relative):
+            if isinstance(relative, str) and relative:
+                inc = posixpath.normpath(posixpath.join(posixpath.dirname(member),
+                                                        relative.replace("\\", "/")))
+                if inc.startswith("extension/") and inc in names:
+                    copy(inc)
 
         for member in wanted:
             if member in names:
@@ -117,17 +168,9 @@ def install_vsix(vsix_path):
                     data = parse_jsonc(archive.read(member).decode("utf-8-sig"))
                 except (ValueError, UnicodeDecodeError):
                     data = {}
-                include = data.get("include") if isinstance(data, dict) else None
-                if include:
-                    inc = posixpath.normpath(posixpath.join(posixpath.dirname(member), include))
-                    if inc in names:
-                        copy(inc)
-                token_file = data.get("tokenColors") if isinstance(data, dict) else None
-                if isinstance(token_file, str):
-                    inc = posixpath.normpath(posixpath.join(posixpath.dirname(member),
-                                                            token_file))
-                    if inc in names:
-                        copy(inc)
+                if isinstance(data, dict):
+                    copy_next_to(member, data.get("include"))
+                    copy_next_to(member, data.get("tokenColors"))
 
     summary = {
         "id": ext_id,
@@ -135,11 +178,11 @@ def install_vsix(vsix_path):
         "publisher": publisher,
         "version": manifest.get("version", ""),
         "description": manifest.get("description", ""),
-        "themes": [{"label": t.get("label") or t.get("id") or Path(t["path"]).stem,
-                    "ui": t.get("uiTheme", "vs-dark"),
-                    "path": t["path"].lstrip("./")} for t in themes],
-        "snippets": [{"language": s.get("language", ""),
-                      "path": s["path"].lstrip("./")} for s in snippets],
+        "themes": [{"label": str(t.get("label") or t.get("id") or Path(t["path"]).stem),
+                    "ui": str(t.get("uiTheme", "vs-dark")),
+                    "path": _member(t["path"])[len("extension/"):]} for t in themes],
+        "snippets": [{"language": str(s.get("language", "")),
+                      "path": _member(s["path"])[len("extension/"):]} for s in snippets],
     }
     (target / "sparky-extension.json").write_text(json.dumps(summary, indent=2))
     return summary
@@ -151,9 +194,12 @@ def installed():
     found = []
     for meta in sorted(VSCODE_DIR.glob("*/sparky-extension.json")):
         try:
-            found.append(json.loads(meta.read_text()))
+            data = json.loads(meta.read_text())
         except (OSError, ValueError):
             continue
+        # an extension is only ever the folder it was installed into
+        if isinstance(data, dict) and data.get("id") == meta.parent.name:
+            found.append(data)
     return found
 
 
@@ -165,14 +211,22 @@ def uninstall(ext_id):
 
 # ---------- themes ----------
 
-def _load_theme_file(path, depth=0):
+def _next_to(path, relative, root):
+    """A file a theme refers to, kept inside its own extension folder."""
+    return _inside(root, posixpath.join(path.parent.relative_to(root).as_posix(), str(relative)))
+
+
+def _load_theme_file(path, depth=0, root=None):
+    root = root or path.parent
     text = path.read_text(encoding="utf-8-sig")
     if path.suffix.lower() == ".tmtheme":
         plist = plistlib.loads(text.encode("utf-8"))
         return {"tokenColors": plist.get("settings", [])}
     data = parse_jsonc(text)
+    if not isinstance(data, dict):
+        raise ExtensionError("That theme file isn't a VS Code theme.")
     if depth < 3 and data.get("include"):
-        base = _load_theme_file(path.parent / data["include"], depth + 1)
+        base = _load_theme_file(_next_to(path, data["include"], root), depth + 1, root)
         merged = dict(base)
         merged["colors"] = {**base.get("colors", {}), **data.get("colors", {})}
         merged["tokenColors"] = list(base.get("tokenColors", [])) + \
@@ -182,7 +236,7 @@ def _load_theme_file(path, depth=0):
                 merged[key] = data[key]
         data = merged
     if isinstance(data.get("tokenColors"), str):
-        extra = _load_theme_file(path.parent / data["tokenColors"], depth + 1)
+        extra = _load_theme_file(_next_to(path, data["tokenColors"], root), depth + 1, root)
         data["tokenColors"] = extra.get("tokenColors", [])
     return data
 
@@ -230,7 +284,11 @@ def theme_palette(key, light, dark):
     entry = next((t for t in ext["themes"] if t["label"] == label), None)
     if entry is None:
         return None
-    theme = _load_theme_file(VSCODE_DIR / ext_id / entry["path"])
+    root = VSCODE_DIR / ext_id
+    try:
+        theme = _load_theme_file(_inside(root, entry["path"]), root=root)
+    except (OSError, ValueError, ExtensionError, ExpatError):
+        return None          # a broken or unsafe theme falls back to Sparky's own
     is_dark = entry["ui"] not in ("vs", "hc-light")
     p = dict(dark if is_dark else light)
     colors = theme.get("colors", {})
@@ -311,9 +369,11 @@ def snippets_for(language_id):
             if entry["language"] not in names:
                 continue
             try:
-                data = parse_jsonc((VSCODE_DIR / ext["id"] / entry["path"])
+                data = parse_jsonc(_inside(VSCODE_DIR / ext["id"], entry["path"])
                                    .read_text(encoding="utf-8-sig"))
-            except (OSError, ValueError):
+            except (OSError, ValueError, ExtensionError):
+                continue
+            if not isinstance(data, dict):
                 continue
             for title, snip in data.items():
                 if not isinstance(snip, dict) or "body" not in snip:
@@ -354,6 +414,8 @@ def search_open_vsx(query, category=None, size=24):
 
 
 def download_and_install(url):
+    if urllib.parse.urlsplit(str(url)).scheme != "https":
+        raise ExtensionError("Extensions can only be downloaded over HTTPS.")
     VSCODE_DIR.mkdir(parents=True, exist_ok=True)
     temp = VSCODE_DIR / "_download.vsix"
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})

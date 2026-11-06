@@ -28,6 +28,7 @@ PROVIDERS = {
     "OpenRouter": ("openai", "https://openrouter.ai/api/v1", "", True),
     "Ollama (on this computer)": ("openai", "http://localhost:11434/v1", "", False),
     "LM Studio (on this computer)": ("openai", "http://localhost:1234/v1", "", False),
+    "Spark (your own server)": ("openai", "", "spark", False),
     "Custom (OpenAI-compatible)": ("openai", "", "", True),
 }
 

@@ -1,0 +1,42 @@
+{
+  "outline": {
+    "solidId": "ca49f7e3-f95f-41a3-9ce8-8643fb800bae",
+    "volumeMm3": 4800.0
+  },
+  "revolveY": {
+    "solidId": "0ead7062-9919-4922-aa3f-846679ee0463",
+    "volumeMm3": 7068.583470577035,
+    "bounds": [
+      [
+        0,
+        20
+      ],
+      [
+        0,
+        30
+      ],
+      [
+        -20,
+        0
+      ]
+    ]
+  },
+  "revolveX": {
+    "solidId": "3ad52d17-bebe-40dd-b026-19f1bf791ede",
+    "volumeMm3": 28274.33388230814
+  },
+  "hole": {
+    "solidId": "8637a51c-011a-4754-8afe-225e42e94d5c",
+    "volumeMm3": 22429.203673205102
+  },
+  "desktopOnly": {
+    "fillet": {
+      "solidId": "6a25341c-9a85-48c3-9d2a-2e0a792b88f1",
+      "volumeMm3": 22000.0
+    },
+    "shell": {
+      "solidId": "3ca06f77-e8f8-4dea-a023-23793cd35f9e",
+      "volumeMm3": 7152
+    }
+  }
+}

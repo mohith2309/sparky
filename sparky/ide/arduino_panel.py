@@ -10,7 +10,7 @@
 
 import math
 import re
-import tempfile
+import sys
 import threading
 import time
 from pathlib import Path
@@ -27,14 +27,13 @@ from ..arduino import cli as acli
 from ..arduino.errors import explain, explain_upload
 from ..arduino.translate import is_arduino_program, to_arduino
 from ..lang import SparkyError
-from ..paths import EXAMPLES_DIR
+from ..paths import EXAMPLES_DIR, scratch_dir
 from .widgets import Card, IconButton, text_button
 
 BAUDS = ["300", "1200", "2400", "4800", "9600", "19200", "38400", "57600", "74880",
          "115200", "230400", "250000", "500000", "1000000"]
 ENDINGS = [("No line ending", ""), ("New line", "\n"), ("Carriage return", "\r"),
            ("Both NL & CR", "\r\n")]
-SCRATCH = Path(tempfile.gettempdir()) / "sparky-arduino"
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 
@@ -392,9 +391,9 @@ class ArduinoPanel(QWidget):
             self.main.save_file(editor)
         if translated:      # the Arduino code made from a Sparky program
             stem = path.stem if path is not None else "sparky_program"
-            folder, ino = acli.sketch_folder(Path(stem + ".ino"), code, SCRATCH / "sparky")
+            folder, ino = acli.sketch_folder(Path(stem + ".ino"), code, scratch_dir("arduino", "sparky"))
         else:
-            folder, ino = acli.sketch_folder(path, code, SCRATCH / "sketches")
+            folder, ino = acli.sketch_folder(path, code, scratch_dir("arduino", "sketches"))
         self.task_source = code
         self.task_ino = ino
         self.task_kind = "upload" if upload else "verify"
@@ -415,6 +414,9 @@ class ArduinoPanel(QWidget):
         self.task = QProcess(self)
         env = QProcessEnvironment.systemEnvironment()
         env.insert("NO_COLOR", "1")
+        if sys.platform.startswith("linux"):
+            # arduino-cli builds in $TMPDIR/arduino; on Linux that would be the shared /tmp
+            env.insert("TMPDIR", str(scratch_dir("arduino", "build")))
         self.task.setProcessEnvironment(env)
         self.task.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
         self.task.readyReadStandardOutput.connect(self.read_task)

@@ -9,6 +9,7 @@ dmgbuild.build_dmg(str(ROOT/'dist/Sparky-Installer.dmg'),'Sparky',settings={
     'icon':str(ROOT/'assets/sparky.icns'),
     'window_rect':((140,140),(640,420)), 'icon_size':96,'text_size':14,
     'icon_locations':{'Sparky.app':(170,230),'Applications':(470,230)},
-    'hide_extensions':['Sparky.app'], 'default_view':'icon-view',
+    # FinderInfo on the signed app makes strict codesign verification fail.
+    'default_view':'icon-view',
 })
 print('Created branded Sparky DMG.')

@@ -228,9 +228,8 @@ def c_command(lang, path):
         else:
             hint = "Install one with your package manager, like: sudo apt install build-essential"
         return None, f"Running {lang.name} needs a compiler, and this computer doesn't have one. {hint}"
-    import tempfile
-    out = Path(tempfile.gettempdir()) / "sparky-c" / (path.stem + (".exe" if IS_WINDOWS else ""))
-    out.parent.mkdir(parents=True, exist_ok=True)
+    from ..paths import scratch_dir
+    out = scratch_dir("c-programs") / (path.stem + (".exe" if IS_WINDOWS else ""))
     std = "-std=c++17" if cpp else "-std=c11"
     if IS_WINDOWS:
         line = f'"{compiler}" {std} -Wall "{path}" -o "{out}" && "{out}"'

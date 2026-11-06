@@ -7,6 +7,12 @@ export DEBIAN_FRONTEND=noninteractive WINEDEBUG=-all QT_QPA_PLATFORM=offscreen
 dpkg --add-architecture i386
 apt-get update -qq >/dev/null
 apt-get install -y -qq wine wine64 wine32:i386 python3 xvfb xauth >/dev/null 2>&1
+# Wine 10's builtin UCRT lacks crealf used by NumPy. Use the Microsoft
+# UCRT that pynsist already includes in this installer (normal Windows has it).
+export WINEPATH='C:\windows\system32;C:\windows'
+wineboot -u >/dev/null 2>&1
+cp /w/msvcrt/ucrtbase.dll "${WINEPREFIX:-$HOME/.wine}/drive_c/windows/system32/ucrtbase.dll"
+export WINEDLLOVERRIDES="ucrtbase=n,b"
 PY="wine /w/Sparky/Python/python.exe"
 APP="/w/Sparky/Sparky.launch.pyw"
 python3 /w/mock_ai_server.py 8773 >/dev/null 2>&1 &
@@ -18,6 +24,8 @@ echo "--- run a program"
 printf 'say 6 * 7\n' > /tmp/t.spark && $PY $APP run 'Z:\tmp\t.spark' 2>&1 | tail -1
 echo "--- the IDE"
 $PY $APP selfcheck ui 'Z:\w\shot-windows.png' 2>&1 | grep "lines drawn"
+echo "--- the 4.0 Maker"
+$PY $APP selfcheck maker 'Z:\w\shot-maker-windows.png' 2>&1 | tee /w/maker-windows.raw.log | grep "^Maker .*CAD: OpenCascade | physics: MuJoCo .*hardware step: ok.*polygon added: True"
 echo "--- over-the-air update"
 export SPARKY_SETTINGS_FILE='Z:\tmp\ota.ini'
 SPARKY_SELFCHECK_UPDATE_URL=http://127.0.0.1:8899 $PY $APP selfcheck 2>&1 | grep -o "installed pack [^ |]*"
@@ -26,6 +34,7 @@ echo "--- portable launcher and local data"
 unset SPARKY_SETTINGS_FILE
 wine cmd /c 'Z:\w\Sparky-Portable\Sparky-console.bat selfcheck' 2>&1 | grep "Sparky" | tail -1
 wine cmd /c 'Z:\w\Sparky-Portable\Sparky-console.bat selfcheck ui Z:\w\shot-portable.png' 2>&1 | grep 'lines drawn'
+wine cmd /c 'Z:\w\Sparky-Portable\Sparky-console.bat selfcheck maker Z:\w\shot-maker-portable.png' 2>&1 | tee /w/maker-portable.raw.log | grep '^Maker .*CAD: OpenCascade | physics: MuJoCo .*hardware step: ok.*polygon added: True'
 test -d /w/Sparky-Portable/userdata
 test -f /w/Sparky-Portable/pkgs/assets/fonts/Figtree.ttf
 test -f /w/Sparky-Portable/pkgs/examples/Learn/draw/first-line.spark

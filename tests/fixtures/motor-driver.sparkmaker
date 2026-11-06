@@ -1,0 +1,215 @@
+{
+  "format": "sparky-maker",
+  "schemaVersion": 1,
+  "id": "89ef1206-94b6-4d8c-9ded-3a07acb9fa45",
+  "name": "Motor driver lab",
+  "units": "mm",
+  "revision": 0,
+  "createdAt": "2026-10-26T00:00:00Z",
+  "updatedAt": "2026-10-26T00:00:00Z",
+  "sketches": [],
+  "solids": [],
+  "circuit": {
+    "components": [
+      {
+        "id": "board",
+        "kind": "uno",
+        "name": "Arduino Uno",
+        "position": [
+          20,
+          30
+        ],
+        "properties": {}
+      },
+      {
+        "id": "driver",
+        "kind": "motor_driver",
+        "name": "Motor driver",
+        "position": [
+          300,
+          240
+        ],
+        "properties": {}
+      },
+      {
+        "id": "motor",
+        "kind": "motor",
+        "name": "DC motor",
+        "position": [
+          570,
+          240
+        ],
+        "properties": {
+          "resistance": 20
+        }
+      },
+      {
+        "id": "knob",
+        "kind": "potentiometer",
+        "name": "Potentiometer",
+        "position": [
+          300,
+          25
+        ],
+        "properties": {
+          "value": 0.5,
+          "resistance": 10000
+        }
+      }
+    ],
+    "wires": [
+      {
+        "id": "wire-0",
+        "from": {
+          "componentId": "board",
+          "pin": "5V"
+        },
+        "to": {
+          "componentId": "driver",
+          "pin": "VCC"
+        },
+        "color": "#d97757"
+      },
+      {
+        "id": "wire-1",
+        "from": {
+          "componentId": "board",
+          "pin": "5V"
+        },
+        "to": {
+          "componentId": "driver",
+          "pin": "VM"
+        },
+        "color": "#d97757"
+      },
+      {
+        "id": "wire-2",
+        "from": {
+          "componentId": "board",
+          "pin": "GND"
+        },
+        "to": {
+          "componentId": "driver",
+          "pin": "GND"
+        },
+        "color": "#d97757"
+      },
+      {
+        "id": "wire-3",
+        "from": {
+          "componentId": "board",
+          "pin": "D2"
+        },
+        "to": {
+          "componentId": "driver",
+          "pin": "IN1"
+        },
+        "color": "#d97757"
+      },
+      {
+        "id": "wire-4",
+        "from": {
+          "componentId": "board",
+          "pin": "D3"
+        },
+        "to": {
+          "componentId": "driver",
+          "pin": "IN2"
+        },
+        "color": "#d97757"
+      },
+      {
+        "id": "wire-5",
+        "from": {
+          "componentId": "board",
+          "pin": "D5"
+        },
+        "to": {
+          "componentId": "driver",
+          "pin": "EN"
+        },
+        "color": "#d97757"
+      },
+      {
+        "id": "wire-6",
+        "from": {
+          "componentId": "driver",
+          "pin": "OUT1"
+        },
+        "to": {
+          "componentId": "motor",
+          "pin": "+"
+        },
+        "color": "#d97757"
+      },
+      {
+        "id": "wire-7",
+        "from": {
+          "componentId": "driver",
+          "pin": "OUT2"
+        },
+        "to": {
+          "componentId": "motor",
+          "pin": "-"
+        },
+        "color": "#d97757"
+      },
+      {
+        "id": "wire-8",
+        "from": {
+          "componentId": "board",
+          "pin": "5V"
+        },
+        "to": {
+          "componentId": "knob",
+          "pin": "VCC"
+        },
+        "color": "#d97757"
+      },
+      {
+        "id": "wire-9",
+        "from": {
+          "componentId": "board",
+          "pin": "GND"
+        },
+        "to": {
+          "componentId": "knob",
+          "pin": "GND"
+        },
+        "color": "#d97757"
+      },
+      {
+        "id": "wire-10",
+        "from": {
+          "componentId": "board",
+          "pin": "A0"
+        },
+        "to": {
+          "componentId": "knob",
+          "pin": "OUT"
+        },
+        "color": "#d97757"
+      }
+    ]
+  },
+  "robot": {
+    "joints": [],
+    "scenario": {
+      "gravity": -9.81,
+      "duration": 5
+    },
+    "tests": []
+  },
+  "code": {
+    "language": "sparky",
+    "source": "# Turn the knob to change the motor command. Swap high/low to reverse.\nread analog A0 into knob\nwrite D2 high\nwrite D3 low\npwm D5 to knob\n"
+  },
+  "courses": {
+    "completed": []
+  },
+  "appearance": {
+    "theme": "daylight",
+    "accent": "#d97757"
+  },
+  "extensions": {}
+}

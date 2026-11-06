@@ -209,7 +209,14 @@ class UpdateService(QObject):
             return ["/usr/bin/open", "-n", str(bundle)]
         if sys.platform == "win32":
             return [sys.executable] + sys.argv[:1]
-        return [sys.executable, "-m", "sparky_boot"]
+        # Run the boot file itself, as the Linux launcher does: "-m sparky_boot" would
+        # put the current folder first on sys.path, so files there could replace Sparky's.
+        boot = getattr(sys.modules.get("sparky_boot"), "__file__", None)
+        if boot:
+            return [sys.executable, str(Path(boot).resolve())]
+        # No file to point at: drop the current folder ('' for -c) before importing anything.
+        return [sys.executable, "-c", "import sys\nif sys.path[:1] == ['']: del sys.path[0]\n"
+                "import runpy\nrunpy.run_module('sparky_boot', run_name='__main__', alter_sys=True)"]
 
     def restart(self, app):
         """Quit and come back as the new version."""

@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 BASE_VERSION = "3.0.0"   # the version of the code built into this app
-RUNTIME = 2                      # final 3.0 refreshes bundled Windows/Linux libraries
+RUNTIME = 3                      # 4.0 bundles the CAD (OpenCascade) and physics (MuJoCo) engines
 
 running_pack = None              # the pack version in use, or None for the built-in code
 notice = ""                      # a message for the app to show once, e.g. after a rollback

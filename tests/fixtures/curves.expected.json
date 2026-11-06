@@ -1,0 +1,26 @@
+{
+  "slot": {
+    "solidId": "b9bacac8-af60-4d0c-b978-81a85892e8e5",
+    "volumeMm3": 11141.592653589794,
+    "boundsX": [
+      -10,
+      50
+    ]
+  },
+  "bite": {
+    "solidId": "a65fc67d-3af6-457d-9cd7-6ab896ed24c5",
+    "volumeMm3": 6429.203673205103
+  },
+  "ring": {
+    "solidId": "2665d228-9012-4a52-97f3-7b61c159b435",
+    "volumeMm3": 14883.178936912354
+  },
+  "picked": {
+    "solidId": "22647278-082e-4ce3-a1eb-d02a953c6650",
+    "volumeMm3": 3980
+  },
+  "imported": {
+    "solidId": "435069f7-9b6c-4ee7-b55f-155836f8843d",
+    "volumeMm3": 166.66666666666666
+  }
+}

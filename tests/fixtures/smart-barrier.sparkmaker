@@ -1,0 +1,311 @@
+{
+  "format": "sparky-maker",
+  "schemaVersion": 1,
+  "id": "281fb942-5d1b-4b0c-a0c9-d1206d5bc815",
+  "name": "Smart barrier",
+  "units": "mm",
+  "revision": 3,
+  "createdAt": "2026-10-21T15:57:21.545Z",
+  "updatedAt": "2026-10-21T15:57:21.546Z",
+  "sketches": [
+    {
+      "id": "34067880-2a5b-49bd-b573-8feb49f0c885",
+      "name": "Rectangle 1",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "2f43110f-e34e-491d-8457-78e65f66e1b4",
+          "type": "rectangle",
+          "x": 0,
+          "y": 0,
+          "width": 40,
+          "height": 40
+        }
+      ],
+      "constraints": []
+    },
+    {
+      "id": "047f83fc-4e42-40d9-8bae-b791f93abef8",
+      "name": "Rectangle 2",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "ade92e72-2068-4583-82ee-95f26d9ea66f",
+          "type": "rectangle",
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 10
+        }
+      ],
+      "constraints": []
+    }
+  ],
+  "solids": [
+    {
+      "id": "19a9bd9a-c128-4676-be12-c134acf6ca68",
+      "name": "Base",
+      "sketchId": "34067880-2a5b-49bd-b573-8feb49f0c885",
+      "operation": "extrude",
+      "depth": 35,
+      "position": [
+        -20,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#7b9d6f"
+    },
+    {
+      "id": "a16fb2c6-1f6d-400f-b322-1ad7e2984900",
+      "name": "Barrier arm",
+      "sketchId": "047f83fc-4e42-40d9-8bae-b791f93abef8",
+      "operation": "extrude",
+      "depth": 5,
+      "position": [
+        55,
+        0,
+        35
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757"
+    }
+  ],
+  "circuit": {
+    "components": [
+      {
+        "id": "8952f365-c296-40ad-b5ad-ad134283b537",
+        "kind": "uno",
+        "name": "Arduino Uno",
+        "position": [
+          30,
+          70
+        ],
+        "properties": {}
+      },
+      {
+        "id": "e18379e2-d39b-4b87-adbb-926f90f76272",
+        "kind": "potentiometer",
+        "name": "Potentiometer",
+        "position": [
+          300,
+          40
+        ],
+        "properties": {
+          "value": 0.5,
+          "resistance": 10000
+        }
+      },
+      {
+        "id": "7d5fbea4-5bce-4be4-9732-9b8cbb058876",
+        "kind": "servo",
+        "name": "Servo",
+        "position": [
+          300,
+          200
+        ],
+        "properties": {
+          "angle": 90
+        }
+      },
+      {
+        "id": "4c095234-0133-4fcc-8d7e-d0806fffe195",
+        "kind": "resistor",
+        "name": "Resistor",
+        "position": [
+          500,
+          50
+        ],
+        "properties": {
+          "resistance": 220
+        }
+      },
+      {
+        "id": "9f4d0b79-ef99-430e-a0d1-c2de9e4cc7d3",
+        "kind": "led",
+        "name": "LED",
+        "position": [
+          500,
+          200
+        ],
+        "properties": {}
+      }
+    ],
+    "wires": [
+      {
+        "id": "c0dc7884-eb2a-4597-a74c-e6de4bc18e05",
+        "from": {
+          "componentId": "8952f365-c296-40ad-b5ad-ad134283b537",
+          "pin": "5V"
+        },
+        "to": {
+          "componentId": "e18379e2-d39b-4b87-adbb-926f90f76272",
+          "pin": "VCC"
+        },
+        "color": "#df715a"
+      },
+      {
+        "id": "0b57e6fa-3e7e-45e4-bc10-f19cb835c5bc",
+        "from": {
+          "componentId": "8952f365-c296-40ad-b5ad-ad134283b537",
+          "pin": "GND"
+        },
+        "to": {
+          "componentId": "e18379e2-d39b-4b87-adbb-926f90f76272",
+          "pin": "GND"
+        },
+        "color": "#52657b"
+      },
+      {
+        "id": "1015d474-d1bd-4219-9fab-6692f33c0349",
+        "from": {
+          "componentId": "8952f365-c296-40ad-b5ad-ad134283b537",
+          "pin": "5V"
+        },
+        "to": {
+          "componentId": "7d5fbea4-5bce-4be4-9732-9b8cbb058876",
+          "pin": "VCC"
+        },
+        "color": "#df715a"
+      },
+      {
+        "id": "54b258da-5091-431a-98cd-9d81879bccd1",
+        "from": {
+          "componentId": "8952f365-c296-40ad-b5ad-ad134283b537",
+          "pin": "GND"
+        },
+        "to": {
+          "componentId": "7d5fbea4-5bce-4be4-9732-9b8cbb058876",
+          "pin": "GND"
+        },
+        "color": "#52657b"
+      },
+      {
+        "id": "c5ef560b-bae3-454e-9210-60d096a93e34",
+        "from": {
+          "componentId": "8952f365-c296-40ad-b5ad-ad134283b537",
+          "pin": "A0"
+        },
+        "to": {
+          "componentId": "e18379e2-d39b-4b87-adbb-926f90f76272",
+          "pin": "OUT"
+        },
+        "color": "#7b9d6f"
+      },
+      {
+        "id": "d445cff7-d7ab-4159-a676-fe7ced6e1480",
+        "from": {
+          "componentId": "8952f365-c296-40ad-b5ad-ad134283b537",
+          "pin": "D9"
+        },
+        "to": {
+          "componentId": "7d5fbea4-5bce-4be4-9732-9b8cbb058876",
+          "pin": "SIG"
+        },
+        "color": "#b39ae6"
+      },
+      {
+        "id": "ec3d64ff-30c4-406b-a688-79c55f25ef41",
+        "from": {
+          "componentId": "8952f365-c296-40ad-b5ad-ad134283b537",
+          "pin": "D13"
+        },
+        "to": {
+          "componentId": "4c095234-0133-4fcc-8d7e-d0806fffe195",
+          "pin": "1"
+        },
+        "color": "#d97757"
+      },
+      {
+        "id": "0b203ce6-6409-4e60-b49f-43fb947fe825",
+        "from": {
+          "componentId": "4c095234-0133-4fcc-8d7e-d0806fffe195",
+          "pin": "2"
+        },
+        "to": {
+          "componentId": "9f4d0b79-ef99-430e-a0d1-c2de9e4cc7d3",
+          "pin": "A"
+        },
+        "color": "#d97757"
+      },
+      {
+        "id": "821ff8e8-6042-4597-8928-fdd987ef9cb0",
+        "from": {
+          "componentId": "9f4d0b79-ef99-430e-a0d1-c2de9e4cc7d3",
+          "pin": "K"
+        },
+        "to": {
+          "componentId": "8952f365-c296-40ad-b5ad-ad134283b537",
+          "pin": "GND"
+        },
+        "color": "#52657b"
+      }
+    ]
+  },
+  "robot": {
+    "joints": [
+      {
+        "id": "142d0025-4c34-416c-9f4b-e05f98983a15",
+        "name": "Barrier hinge",
+        "type": "hinge",
+        "parentId": "19a9bd9a-c128-4676-be12-c134acf6ca68",
+        "childId": "a16fb2c6-1f6d-400f-b322-1ad7e2984900",
+        "origin": [
+          0,
+          0,
+          35
+        ],
+        "axis": [
+          0,
+          -1,
+          0
+        ],
+        "limits": [
+          0,
+          90
+        ],
+        "actuatorId": "7d5fbea4-5bce-4be4-9732-9b8cbb058876"
+      }
+    ],
+    "scenario": {
+      "gravity": -9.81,
+      "duration": 5
+    },
+    "tests": [
+      {
+        "name": "Arm stays within safe range",
+        "kind": "angle_range",
+        "jointId": "142d0025-4c34-416c-9f4b-e05f98983a15",
+        "minimum": -3,
+        "maximum": 95
+      },
+      {
+        "name": "Arm reaches 90 degrees",
+        "kind": "reaches_angle",
+        "jointId": "142d0025-4c34-416c-9f4b-e05f98983a15",
+        "target": 90,
+        "tolerance": 5
+      }
+    ]
+  },
+  "code": {
+    "language": "sparky",
+    "source": "# Read the wired knob and position the barrier.\nread analog A0 into knob\nservo D9 to knob * 180\nwrite D13 high\n"
+  },
+  "courses": {
+    "completed": []
+  },
+  "appearance": {
+    "theme": "daylight",
+    "accent": "#d97757"
+  },
+  "extensions": {}
+}

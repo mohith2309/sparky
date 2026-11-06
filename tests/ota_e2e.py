@@ -29,7 +29,7 @@ import make_pack  # noqa: E402
 from common import envelope, runtime, version  # noqa: E402
 
 TEST_VERSION = os.environ.get("OTA_TEST_VERSION", "3.0.1")
-FULL_TEST_VERSION = "3.0.99"
+FULL_TEST_VERSION = os.environ.get("OTA_FULL_TEST_VERSION", "3.0.99")
 
 
 def prepare(web, base):
@@ -158,7 +158,7 @@ if sys.platform == "darwin" and ".app/Contents/MacOS/" in app[0]:
     app = [str(copy / "Contents" / "MacOS" / Path(app[0]).name)]
     expect("full update downloads + stages", run("selfcheck", extra={
         "SPARKY_SELFCHECK_UPDATE_URL": base, "SPARKY_SELFCHECK_CHANNEL": "stable",
-        "SPARKY_UPDATE_NO_RELAUNCH": "1"}), "staged full update 3.0.99")
+        "SPARKY_UPDATE_NO_RELAUNCH": "1"}), f"staged full update {FULL_TEST_VERSION}")
     log = data_dir / "updates" / "full-update.log"
     for _ in range(120):
         if log.exists() and log.read_text().startswith(("ok", "failed")):

@@ -14,7 +14,6 @@ import hashlib
 import os
 import re
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -58,7 +57,7 @@ from .widgets import (Badge, Card, IconButton, Pill, SpeedControl, Toasts, Updat
 from ..lang import SparkyError
 from ..lang.to_python import to_python
 from ..arduino.translate import is_arduino_program
-from ..paths import ASSETS_DIR, EXAMPLES_DIR, USER_DIR, prepare_user_dirs
+from ..paths import ASSETS_DIR, EXAMPLES_DIR, USER_DIR, prepare_user_dirs, scratch_dir
 from ..update.service import UpdateService
 
 WELCOME = '''\
@@ -106,7 +105,7 @@ def is_dark(palette):
 
 
 def _icon_file(name, color, stroke=2.2):
-    path = Path(tempfile.gettempdir()) / f"sparky-{name}-{color.lstrip('#')}.svg"
+    path = scratch_dir("icons") / f"sparky-{name}-{color.lstrip('#')}.svg"
     if not path.exists():
         path.write_text(icons.svg(name, color, stroke))
     return path.as_posix()
@@ -115,10 +114,10 @@ def _icon_file(name, color, stroke=2.2):
 def extra_qss(p):
     """Stylesheet parts that need small icon files (tab close, check marks)."""
     return (
-        f"QTabBar::close-button {{ image: url({_icon_file('close', p['muted'])}); "
+        f"QTabBar::close-button {{ image: url(\"{_icon_file('close', p['muted'])}\"); "
         f"subcontrol-position: right; margin: 3px; border-radius: 5px; }}"
         f"QTabBar::close-button:hover {{ background: {p['surface2']}; }}"
-        f"QCheckBox::indicator:checked {{ image: url({_icon_file('check', p['accent_text'], 3)}); }}"
+        f"QCheckBox::indicator:checked {{ image: url(\"{_icon_file('check', p['accent_text'], 3)}\"); }}"
     )
 
 
@@ -576,6 +575,11 @@ class MainWindow(QMainWindow):
         file_menu = bar.addMenu("&File")
         act(file_menu, "New program", self.new_file, "Ctrl+N")
         act(file_menu, "New project…", self.new_project)
+        # The Maker ships with 4.x builds. In 3.x it stays a local developer
+        # preview behind this flag, which is not an access boundary.
+        if __version__.startswith("4.") or os.environ.get("SPARKY_MAKER_ALPHA") == "1":
+            act(file_menu, "Maker workspace…" if __version__.startswith("4.") else "Maker workspace (local alpha)…",
+                self.show_maker_workspace)
         act(file_menu, "New Arduino sketch", self.new_sketch)
         act(file_menu, "Open…", self.open_file, "Ctrl+O")
         act(file_menu, 'Open assignment…', self.open_assignment)
@@ -722,6 +726,12 @@ class MainWindow(QMainWindow):
         settings.setMenuRole(QAction.MenuRole.PreferencesRole)
 
     # ---------- home and sidebar ----------
+
+    def show_maker_workspace(self):
+        from ..maker.workspace import MakerWindow
+        self.maker_window = MakerWindow(self)
+        self.maker_window.show()
+        self.maker_window.raise_()
 
     def show_home(self):
         self.home_page.refresh()
@@ -2012,8 +2022,7 @@ class MainWindow(QMainWindow):
             if editor.document().isModified():
                 self.save_file(editor)
         else:
-            scratch = Path(tempfile.gettempdir()) / "sparky-scratch"
-            scratch.mkdir(exist_ok=True)
+            scratch = scratch_dir("programs")
             ext = editor.language.extensions[0] if editor.language.extensions else ".txt"
             path = scratch / (Path(editor.display_name()).stem + ext)
             path.write_text(editor.toPlainText(), encoding="utf-8")
@@ -2475,15 +2484,19 @@ class MainWindow(QMainWindow):
         if self.tour is not None:
             return
         steps = build_steps(self)
-        if keys is not None:
-            steps = [step for step in steps if step.key in keys or step.key == "done"]
+        # The first path is deliberately short. Feature-specific guided parts
+        # remain available through Help → Replay a tour part.
+        if keys is None:
+            keys = ['hello', 'new', 'type', 'run', 'stage', 'learn', 'done']
+        steps = [step for step in steps if step.key in keys or step.key == "done"]
         self.tour = TourOverlay(self, steps)
         self.tour.finished.connect(self.tour_finished)
 
     def tour_finished(self, completed):
         self.tour = None
-        self.settings.setValue("tour_done", True)
+        self.settings.setValue("tour_last_completed", bool(completed))
         if completed:
+            self.settings.setValue("tour_done", True)
             self.toast("Tour complete! 🎉", 3000)
 
     # ---------- closing ----------

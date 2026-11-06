@@ -1,0 +1,57 @@
+{
+  "polygon": {
+    "solidId": "hex-nut",
+    "volumeMm3": 5845.67147554496,
+    "firstCorner": [
+      15,
+      60,
+      0
+    ],
+    "sides": 6
+  },
+  "lightSensor": {
+    "componentId": "ldr",
+    "resistanceOhms": 31622.776601683792,
+    "boardPin": "7d59cc55-d403-4f87-9fbb-0b6bd8a38b21:A1",
+    "a1Volts": 1.2012653667602107,
+    "readAnalogValue": 0.24025307335204213,
+    "variable": "light"
+  },
+  "animation": [
+    {
+      "fraction": 0,
+      "angles": {
+        "44f31eb3-b2db-4415-9b2c-82a0bf2b3542": 0.0,
+        "elbow": 0.0
+      }
+    },
+    {
+      "fraction": 0.25,
+      "angles": {
+        "44f31eb3-b2db-4415-9b2c-82a0bf2b3542": 45.0,
+        "elbow": -7.03125
+      }
+    },
+    {
+      "fraction": 0.5,
+      "angles": {
+        "44f31eb3-b2db-4415-9b2c-82a0bf2b3542": 90.0,
+        "elbow": -22.5
+      }
+    },
+    {
+      "fraction": 0.75,
+      "angles": {
+        "44f31eb3-b2db-4415-9b2c-82a0bf2b3542": 45.0,
+        "elbow": -37.96875
+      }
+    },
+    {
+      "fraction": 1,
+      "angles": {
+        "44f31eb3-b2db-4415-9b2c-82a0bf2b3542": 0.0,
+        "elbow": -45.0
+      }
+    }
+  ]
+}

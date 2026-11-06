@@ -9,11 +9,14 @@
 
 set -e
 cd "$(dirname "$0")/.."
+unset PIP_NO_CACHE_DIR  # cache downloads only in the driver-selected staging cache
 BUILD_PY="${BUILD_PY:-$PWD/.buildvenv/bin/python}"
 VERSION=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' sparky/__init__.py)
 PYVER=3.12.10
 OUT=build/windows
-"$BUILD_PY" scripts/archive_build.py "$OUT"
+if [ -f "$OUT/Sparky-Setup.exe" ]; then
+  "$BUILD_PY" scripts/archive_build.py "$OUT"
+fi
 mkdir -p "$OUT/wheels" "$OUT/stage"
 
 echo "Fetching Windows PyQt6 wheels..."
@@ -23,6 +26,10 @@ echo "Fetching Windows PyQt6 wheels..."
 echo "Fetching the AI helper's Claude SDK..."
 "$BUILD_PY" -m pip download --quiet --only-binary=:all: --platform win_amd64 \
   --python-version 3.12 --implementation cp -d "$OUT/wheels" anthropic==1.13.0 certifi
+
+echo "Fetching the CAD and physics engines..."
+"$BUILD_PY" -m pip download --quiet --only-binary=:all: --platform win_amd64 \
+  --python-version 3.12 --implementation cp -d "$OUT/wheels" -r scripts/maker-requirements.txt
 
 echo "Staging Sparky..."
 cp -R sparky sparky_boot.py assets examples extensions GUIDE.md "$OUT/stage/"

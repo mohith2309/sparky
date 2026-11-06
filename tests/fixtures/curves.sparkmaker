@@ -1,0 +1,335 @@
+{
+  "format": "sparky-maker",
+  "schemaVersion": 1,
+  "id": "dbaec257-1307-4b85-8609-cef35c9893a7",
+  "name": "Curves and rules",
+  "units": "mm",
+  "revision": 8,
+  "createdAt": "2026-11-06T12:26:38.663Z",
+  "updatedAt": "2026-11-06T12:26:38.681Z",
+  "sketches": [
+    {
+      "id": "3ab8c78e-81cd-4197-b7d3-0cb47fbda0b9",
+      "name": "Outline 1",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "abc19615-dc6c-4998-b7b4-5af9e820d180",
+          "type": "profile",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              40,
+              0
+            ],
+            [
+              40,
+              20
+            ],
+            [
+              0,
+              20
+            ]
+          ],
+          "bulges": [
+            0,
+            1,
+            0,
+            1
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "kind": "horizontal",
+          "edge": 0,
+          "entityId": "abc19615-dc6c-4998-b7b4-5af9e820d180"
+        },
+        {
+          "kind": "length",
+          "edge": 0,
+          "value": 40,
+          "entityId": "abc19615-dc6c-4998-b7b4-5af9e820d180"
+        },
+        {
+          "kind": "equal",
+          "edge": 0,
+          "other": 2,
+          "entityId": "abc19615-dc6c-4998-b7b4-5af9e820d180"
+        },
+        {
+          "kind": "perpendicular",
+          "edge": 0,
+          "other": 1,
+          "entityId": "abc19615-dc6c-4998-b7b4-5af9e820d180"
+        }
+      ]
+    },
+    {
+      "id": "45f61660-1148-47d3-8cc6-feecf0779626",
+      "name": "Outline 2",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "78d43075-2699-4e41-9579-8398ab614325",
+          "type": "profile",
+          "points": [
+            [
+              60,
+              0
+            ],
+            [
+              100,
+              0
+            ],
+            [
+              100,
+              20
+            ],
+            [
+              60,
+              20
+            ]
+          ],
+          "bulges": [
+            0,
+            -1,
+            0,
+            0
+          ]
+        }
+      ],
+      "constraints": []
+    },
+    {
+      "id": "77fa3668-fbf8-4b20-b32a-590efbfcf04b",
+      "name": "Outline 3",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "d3fc0374-73ad-4d90-9dde-08cd2b27087c",
+          "type": "profile",
+          "points": [
+            [
+              10,
+              0
+            ],
+            [
+              20,
+              0
+            ],
+            [
+              20,
+              10
+            ],
+            [
+              10,
+              10
+            ]
+          ],
+          "bulges": [
+            0,
+            1,
+            0,
+            0
+          ]
+        }
+      ],
+      "constraints": []
+    },
+    {
+      "id": "9644474d-c18f-440d-865a-5ec287d1ff32",
+      "name": "Rectangle 4",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "05a6874d-54c5-4104-977b-3d3a2d41b79a",
+          "type": "rectangle",
+          "x": 0,
+          "y": 0,
+          "width": 20,
+          "height": 20
+        }
+      ],
+      "constraints": []
+    }
+  ],
+  "solids": [
+    {
+      "id": "b9bacac8-af60-4d0c-b978-81a85892e8e5",
+      "name": "Outline 1",
+      "sketchId": "3ab8c78e-81cd-4197-b7d3-0cb47fbda0b9",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757",
+      "operation": "extrude",
+      "depth": 10
+    },
+    {
+      "id": "a65fc67d-3af6-457d-9cd7-6ab896ed24c5",
+      "name": "Outline 2",
+      "sketchId": "45f61660-1148-47d3-8cc6-feecf0779626",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757",
+      "operation": "extrude",
+      "depth": 10
+    },
+    {
+      "id": "2665d228-9012-4a52-97f3-7b61c159b435",
+      "name": "Outline 3",
+      "sketchId": "77fa3668-fbf8-4b20-b32a-590efbfcf04b",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757",
+      "operation": "revolve",
+      "angle": 360,
+      "axis": "Y"
+    },
+    {
+      "id": "5b5cd76e-396c-4933-9fbb-7f92277f6f48",
+      "name": "Rectangle 4",
+      "sketchId": "9644474d-c18f-440d-865a-5ec287d1ff32",
+      "operation": "extrude",
+      "depth": 10,
+      "position": [
+        0,
+        60,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757"
+    },
+    {
+      "id": "22647278-082e-4ce3-a1eb-d02a953c6650",
+      "name": "Bevelled Rectangle 4",
+      "operation": "chamfer",
+      "operands": [
+        "5b5cd76e-396c-4933-9fbb-7f92277f6f48"
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757",
+      "radius": 2,
+      "edges": {
+        "near": [
+          [
+            10,
+            70,
+            5
+          ]
+        ]
+      }
+    },
+    {
+      "id": "435069f7-9b6c-4ee7-b55f-155836f8843d",
+      "name": "tetra",
+      "operation": "import",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757",
+      "source": "tetra.stl",
+      "mesh": {
+        "vertices": [
+          0,
+          0,
+          0,
+          10,
+          0,
+          0,
+          0,
+          10,
+          0,
+          0,
+          0,
+          10
+        ],
+        "triangles": [
+          0,
+          2,
+          1,
+          0,
+          1,
+          3,
+          1,
+          2,
+          3,
+          2,
+          0,
+          3
+        ]
+      }
+    }
+  ],
+  "circuit": {
+    "components": [],
+    "wires": []
+  },
+  "robot": {
+    "joints": [],
+    "scenario": {
+      "gravity": -9.81,
+      "duration": 5
+    },
+    "tests": []
+  },
+  "code": {
+    "language": "sparky",
+    "source": ""
+  },
+  "courses": {
+    "completed": []
+  },
+  "appearance": {
+    "theme": "daylight",
+    "accent": "#d97757"
+  },
+  "extensions": {}
+}

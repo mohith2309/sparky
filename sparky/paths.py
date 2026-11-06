@@ -42,6 +42,16 @@ GALLERY_DIR = USER_DIR / "gallery"
 EXTENSIONS_DIR = USER_DIR / "extensions"
 
 
+def scratch_dir(*parts):
+    """A private folder for files Sparky writes and then runs, compiles or loads
+    (unsaved programs, sketches, icons). Never the system temp folder: on Linux
+    that is the shared /tmp, where another account could put files there first."""
+    from .update.where import data_dir
+    folder = data_dir().joinpath("scratch", *parts)
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    return folder
+
+
 def prepare_user_dirs():
     """Create ~/Sparky (or repo folders) and seed the sample extension."""
     GALLERY_DIR.mkdir(parents=True, exist_ok=True)

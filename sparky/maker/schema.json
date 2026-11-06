@@ -1,0 +1,1375 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sparky-code.web.app/schema/maker-v1.json",
+  "title": "Sparky maker project v1",
+  "$comment": "Offline native canonical structure. Runtime validators additionally enforce finite numbers, references, unique IDs, assembly acyclicity, pin compatibility, constraints and 8 MiB serialized-size cap.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "sparky-maker"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[A-Za-z0-9_-]{1,100}$",
+      "not": {
+        "enum": [
+          "__proto__",
+          "prototype",
+          "constructor"
+        ]
+      }
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "units": {
+      "const": "mm"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sketches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[A-Za-z0-9_-]{1,100}$",
+            "not": {
+              "enum": [
+                "__proto__",
+                "prototype",
+                "constructor"
+              ]
+            }
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "plane": {
+            "enum": [
+              "XY",
+              "XZ",
+              "YZ"
+            ]
+          },
+          "entities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "pattern": "^[A-Za-z0-9_-]{1,100}$",
+                  "not": {
+                    "enum": [
+                      "__proto__",
+                      "prototype",
+                      "constructor"
+                    ]
+                  }
+                },
+                "type": {
+                  "enum": [
+                    "rectangle",
+                    "circle",
+                    "polygon",
+                    "profile"
+                  ]
+                },
+                "x": {
+                  "type": "number",
+                  "minimum": -100000,
+                  "maximum": 100000
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": -100000,
+                  "maximum": 100000
+                },
+                "width": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 10000
+                },
+                "height": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 10000
+                },
+                "radius": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 10000
+                },
+                "sides": {
+                  "type": "integer",
+                  "minimum": 3,
+                  "maximum": 12,
+                  "description": "Regular polygon corner count; corner 0 sits at angle 0 (+x), counter-clockwise."
+                },
+                "points": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 200,
+                  "description": "Freeform outline corners in sketch coordinates: a simple closed polygon (no crossing, touching or fold-back), either winding.",
+                  "items": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "items": {
+                      "type": "number",
+                      "minimum": -100000,
+                      "maximum": 100000
+                    }
+                  }
+                },
+                "bulges": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "description": "One per edge: tan(sweep / 4), 0 is straight."
+                },
+                "smooth": {
+                  "const": true,
+                  "description": "A closed spline through the corners instead of straight edges."
+                }
+              },
+              "required": [
+                "id",
+                "type"
+              ],
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "type": {
+                        "const": "profile"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "points"
+                    ]
+                  },
+                  "else": {
+                    "required": [
+                      "x",
+                      "y"
+                    ]
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "type": {
+                        "const": "rectangle"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "width",
+                      "height"
+                    ]
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "type": {
+                        "const": "circle"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "radius"
+                    ]
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "type": {
+                        "const": "polygon"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "radius",
+                      "sides"
+                    ]
+                  }
+                }
+              ]
+            },
+            "maxItems": 1000,
+            "minItems": 1
+          },
+          "constraints": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "entityId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "property": {
+                  "enum": [
+                    "x",
+                    "y",
+                    "width",
+                    "height",
+                    "radius"
+                  ]
+                },
+                "value": {
+                  "type": "number",
+                  "minimum": -100000,
+                  "maximum": 100000
+                }
+              },
+              "required": [
+                "entityId",
+                "property",
+                "value"
+              ]
+            },
+            "maxItems": 1000
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "plane",
+          "entities",
+          "constraints"
+        ]
+      },
+      "maxItems": 1000
+    },
+    "solids": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[A-Za-z0-9_-]{1,100}$",
+            "not": {
+              "enum": [
+                "__proto__",
+                "prototype",
+                "constructor"
+              ]
+            }
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "operation": {
+            "enum": [
+              "extrude",
+              "revolve",
+              "union",
+              "cut",
+              "intersect",
+              "fillet",
+              "chamfer",
+              "shell",
+              "pattern",
+              "mirror",
+              "import"
+            ]
+          },
+          "sketchId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "depth": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 10000
+          },
+          "operands": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "minItems": 1,
+            "maxItems": 2,
+            "description": "Booleans take two earlier parts; fillet, chamfer, shell, pattern and mirror take one."
+          },
+          "position": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -100000,
+              "maximum": 100000
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "rotation": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -100000,
+              "maximum": 100000
+            },
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$"
+          },
+          "angle": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 360,
+            "description": "Revolve angle, or the angle a circular pattern spans, in degrees, right-handed about the axis."
+          },
+          "axis": {
+            "enum": [
+              "X",
+              "Y",
+              "Z"
+            ],
+            "description": "Revolve about the sketch's own X or Y axis through its origin; a circular pattern turns about a world axis through the origin."
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 1000,
+            "description": "Fillet radius or chamfer size in mm."
+          },
+          "edges": {
+            "oneOf": [
+              {
+                "enum": [
+                  "all",
+                  "vertical",
+                  "top",
+                  "bottom"
+                ],
+                "description": "World-axis edge choice: all, parallel to Z, at the part's highest Z, at its lowest Z."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "near": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 64,
+                    "items": {
+                      "type": "array",
+                      "minItems": 3,
+                      "maxItems": 3,
+                      "items": {
+                        "type": "number"
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "near"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "thickness": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 1000,
+            "description": "Shell wall thickness in mm, inward."
+          },
+          "openFace": {
+            "enum": [
+              "top",
+              "bottom"
+            ],
+            "description": "The face (highest or lowest Z) a shell removes."
+          },
+          "pattern": {
+            "enum": [
+              "linear",
+              "circular"
+            ],
+            "description": "Copies in a row (linear) or around a world axis (circular)."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 32,
+            "description": "Number of copies in a pattern, including the original."
+          },
+          "offset": {
+            "type": "array",
+            "items": {
+              "type": "number",
+              "minimum": -100000,
+              "maximum": 100000
+            },
+            "minItems": 3,
+            "maxItems": 3,
+            "description": "World offset in mm between neighbouring copies of a linear pattern."
+          },
+          "plane": {
+            "enum": [
+              "XY",
+              "XZ",
+              "YZ"
+            ],
+            "description": "World plane through the origin that a mirror reflects across; the result keeps the original too."
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "File name of an imported part."
+          },
+          "mesh": {
+            "type": "object",
+            "properties": {
+              "vertices": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "triangles": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "required": [
+              "vertices",
+              "triangles"
+            ],
+            "additionalProperties": false
+          },
+          "step": {
+            "type": "string",
+            "maxLength": 4000000,
+            "description": "Base64 of the original STEP file, for exact CAD on the desktop."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "operation",
+          "position",
+          "rotation",
+          "color"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "operation": {
+                  "const": "extrude"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "sketchId",
+                "depth"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "operation": {
+                  "const": "revolve"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "sketchId",
+                "angle",
+                "axis"
+              ],
+              "properties": {
+                "axis": {
+                  "enum": [
+                    "X",
+                    "Y"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "operation": {
+                  "enum": [
+                    "union",
+                    "cut",
+                    "intersect"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "operands"
+              ],
+              "properties": {
+                "operands": {
+                  "minItems": 2
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "operation": {
+                  "enum": [
+                    "fillet",
+                    "chamfer"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "operands",
+                "radius",
+                "edges"
+              ],
+              "properties": {
+                "operands": {
+                  "maxItems": 1
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "operation": {
+                  "const": "shell"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "operands",
+                "thickness",
+                "openFace"
+              ],
+              "properties": {
+                "operands": {
+                  "maxItems": 1
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "operation": {
+                  "const": "pattern"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "operands",
+                "pattern",
+                "count"
+              ],
+              "properties": {
+                "operands": {
+                  "maxItems": 1
+                }
+              },
+              "allOf": [
+                {
+                  "if": {
+                    "properties": {
+                      "pattern": {
+                        "const": "linear"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "offset"
+                    ]
+                  }
+                },
+                {
+                  "if": {
+                    "properties": {
+                      "pattern": {
+                        "const": "circular"
+                      }
+                    }
+                  },
+                  "then": {
+                    "required": [
+                      "axis",
+                      "angle"
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "operation": {
+                  "const": "mirror"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "operands",
+                "plane"
+              ],
+              "properties": {
+                "operands": {
+                  "maxItems": 1
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "operation": {
+                  "const": "import"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "source",
+                "mesh"
+              ]
+            }
+          }
+        ]
+      },
+      "maxItems": 1000
+    },
+    "circuit": {
+      "type": "object",
+      "properties": {
+        "components": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[A-Za-z0-9_-]{1,100}$",
+                "not": {
+                  "enum": [
+                    "__proto__",
+                    "prototype",
+                    "constructor"
+                  ]
+                }
+              },
+              "kind": {
+                "enum": [
+                  "uno",
+                  "resistor",
+                  "led",
+                  "button",
+                  "potentiometer",
+                  "servo",
+                  "motor",
+                  "motor_driver",
+                  "buzzer",
+                  "distance_sensor",
+                  "breadboard",
+                  "photoresistor",
+                  "temperature_sensor",
+                  "rgb_led",
+                  "switch"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "position": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -100000,
+                  "maximum": 100000
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "properties": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "name",
+              "position",
+              "properties"
+            ]
+          },
+          "maxItems": 1000
+        },
+        "wires": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[A-Za-z0-9_-]{1,100}$",
+                "not": {
+                  "enum": [
+                    "__proto__",
+                    "prototype",
+                    "constructor"
+                  ]
+                }
+              },
+              "from": {
+                "type": "object",
+                "properties": {
+                  "componentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "pin": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "componentId",
+                  "pin"
+                ]
+              },
+              "to": {
+                "type": "object",
+                "properties": {
+                  "componentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "pin": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "componentId",
+                  "pin"
+                ]
+              },
+              "color": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              }
+            },
+            "required": [
+              "id",
+              "from",
+              "to"
+            ]
+          },
+          "maxItems": 1000
+        }
+      },
+      "required": [
+        "components",
+        "wires"
+      ]
+    },
+    "robot": {
+      "type": "object",
+      "properties": {
+        "joints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[A-Za-z0-9_-]{1,100}$",
+                "not": {
+                  "enum": [
+                    "__proto__",
+                    "prototype",
+                    "constructor"
+                  ]
+                }
+              },
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "enum": [
+                  "fixed",
+                  "hinge"
+                ]
+              },
+              "parentId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "childId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "origin": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -100000,
+                  "maximum": 100000
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "axis": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -100000,
+                  "maximum": 100000
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "limits": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "minimum": -100000,
+                  "maximum": 100000
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "actuatorId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "type",
+              "parentId",
+              "childId"
+            ]
+          },
+          "maxItems": 1000
+        },
+        "scenario": {
+          "type": "object",
+          "properties": {
+            "gravity": {
+              "type": "number",
+              "minimum": -30,
+              "maximum": 0
+            },
+            "duration": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 120
+            }
+          },
+          "required": []
+        },
+        "tests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "kind"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "kind": {
+                "enum": [
+                  "angle_range",
+                  "reaches_angle",
+                  "rover_no_collision",
+                  "rover_travel"
+                ]
+              },
+              "jointId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,100}$",
+                "not": {
+                  "enum": [
+                    "__proto__",
+                    "prototype",
+                    "constructor"
+                  ]
+                }
+              },
+              "minimum": {
+                "type": "number"
+              },
+              "maximum": {
+                "type": "number"
+              },
+              "target": {
+                "type": "number"
+              },
+              "tolerance": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 180
+              }
+            }
+          },
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "joints",
+        "scenario",
+        "tests"
+      ]
+    },
+    "code": {
+      "type": "object",
+      "properties": {
+        "language": {
+          "enum": [
+            "sparky",
+            "arduino",
+            "python"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 200000
+        }
+      },
+      "required": [
+        "language",
+        "source"
+      ]
+    },
+    "courses": {
+      "type": "object",
+      "properties": {
+        "completed": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "maxItems": 2000
+        },
+        "active": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]{1,80}$"
+        }
+      },
+      "required": [
+        "completed"
+      ]
+    },
+    "appearance": {
+      "type": "object",
+      "properties": {
+        "theme": {
+          "enum": [
+            "daylight",
+            "midnight",
+            "candy",
+            "contrast"
+          ]
+        },
+        "accent": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "customColors": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "bg": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "surface": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "panel": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "panel2": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "text": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "muted": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "border": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "editor_bg": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "stage_bg": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "stage_grid": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            }
+          }
+        },
+        "fontScale": {
+          "type": "number",
+          "minimum": 0.8,
+          "maximum": 1.5
+        },
+        "reducedMotion": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "theme",
+        "accent"
+      ]
+    },
+    "extensions": {
+      "type": "object",
+      "properties": {
+        "animation": {
+          "type": "object",
+          "required": [
+            "jointId",
+            "duration",
+            "start",
+            "end"
+          ],
+          "properties": {
+            "jointId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "duration": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 30
+            },
+            "start": {
+              "type": "number",
+              "minimum": -360,
+              "maximum": 360
+            },
+            "end": {
+              "type": "number",
+              "minimum": -360,
+              "maximum": 360
+            },
+            "easing": {
+              "enum": [
+                "linear",
+                "smooth"
+              ]
+            },
+            "tracks": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "description": "Several hinges with keyframes (docs/4.0/SHARED-FORMAT-ADDITIONS.md). jointId/start/end must match tracks[0]; times strictly increase from 0 to duration.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "jointId",
+                  "keyframes"
+                ],
+                "properties": {
+                  "jointId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "keyframes": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 16,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "time",
+                        "angle"
+                      ],
+                      "properties": {
+                        "time": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 30
+                        },
+                        "angle": {
+                          "type": "number",
+                          "minimum": -360,
+                          "maximum": 360
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "rover": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Top-down obstacle arena for the kinematic rover (docs/4.0/ROVER.md). Millimetres, degrees counter-clockwise from +x, +y up.",
+          "properties": {
+            "leftMotorId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,100}$",
+              "not": {
+                "enum": [
+                  "__proto__",
+                  "prototype",
+                  "constructor"
+                ]
+              }
+            },
+            "rightMotorId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,100}$",
+              "not": {
+                "enum": [
+                  "__proto__",
+                  "prototype",
+                  "constructor"
+                ]
+              }
+            },
+            "sensorId": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,100}$",
+              "not": {
+                "enum": [
+                  "__proto__",
+                  "prototype",
+                  "constructor"
+                ]
+              }
+            },
+            "arena": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "width",
+                "height"
+              ],
+              "properties": {
+                "width": {
+                  "type": "number",
+                  "minimum": 500,
+                  "maximum": 10000
+                },
+                "height": {
+                  "type": "number",
+                  "minimum": 500,
+                  "maximum": 10000
+                }
+              }
+            },
+            "start": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "x",
+                "y",
+                "heading"
+              ],
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 10000
+                },
+                "heading": {
+                  "type": "number",
+                  "minimum": -360,
+                  "maximum": 360
+                }
+              }
+            },
+            "obstacles": {
+              "type": "array",
+              "maxItems": 40,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "x",
+                  "y",
+                  "width",
+                  "height"
+                ],
+                "properties": {
+                  "x": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000
+                  },
+                  "y": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10000
+                  },
+                  "width": {
+                    "type": "number",
+                    "minimum": 10,
+                    "maximum": 5000
+                  },
+                  "height": {
+                    "type": "number",
+                    "minimum": 10,
+                    "maximum": 5000
+                  }
+                }
+              }
+            },
+            "radius": {
+              "type": "number",
+              "minimum": 30,
+              "maximum": 300
+            },
+            "wheelBase": {
+              "type": "number",
+              "minimum": 50,
+              "maximum": 600
+            },
+            "maxSpeed": {
+              "type": "number",
+              "minimum": 50,
+              "maximum": 1000
+            },
+            "duration": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 60
+            }
+          }
+        }
+      }
+    }
+  },
+  "required": [
+    "format",
+    "schemaVersion",
+    "id",
+    "name",
+    "units",
+    "revision",
+    "createdAt",
+    "updatedAt",
+    "sketches",
+    "solids",
+    "circuit",
+    "robot",
+    "code",
+    "courses",
+    "appearance",
+    "extensions"
+  ]
+}

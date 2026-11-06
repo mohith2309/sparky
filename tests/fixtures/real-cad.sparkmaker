@@ -1,0 +1,355 @@
+{
+  "format": "sparky-maker",
+  "schemaVersion": 1,
+  "id": "real-cad",
+  "name": "Real CAD",
+  "units": "mm",
+  "revision": 14,
+  "createdAt": "2026-11-02T08:14:56.314Z",
+  "updatedAt": "2026-11-02T08:14:56.329Z",
+  "sketches": [
+    {
+      "id": "025704e5-50c5-44f5-af0f-d15ce9babeb7",
+      "name": "Bracket 1",
+      "plane": "XY",
+      "constraints": [],
+      "entities": [
+        {
+          "id": "16886027-5563-41f2-9afe-e28d9ab7b481",
+          "type": "profile",
+          "points": [
+            [
+              0,
+              0
+            ],
+            [
+              40,
+              0
+            ],
+            [
+              40,
+              10
+            ],
+            [
+              10,
+              10
+            ],
+            [
+              10,
+              30
+            ],
+            [
+              0,
+              30
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "16aabe9c-e7f0-44b7-8e67-6c19d1dc0356",
+      "name": "Sector 2",
+      "plane": "XY",
+      "constraints": [],
+      "entities": [
+        {
+          "id": "51b4eb33-85b0-4ddf-96a5-428d76a29ca5",
+          "type": "profile",
+          "points": [
+            [
+              10,
+              0
+            ],
+            [
+              20,
+              0
+            ],
+            [
+              20,
+              30
+            ],
+            [
+              10,
+              30
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3658bb63-85ee-4201-8fb7-f98878e4bb14",
+      "name": "Ring 3",
+      "plane": "XZ",
+      "constraints": [],
+      "entities": [
+        {
+          "id": "d0fe2f36-9e78-4f76-a505-29bf41150400",
+          "type": "profile",
+          "points": [
+            [
+              0,
+              -10
+            ],
+            [
+              30,
+              -10
+            ],
+            [
+              30,
+              -20
+            ],
+            [
+              0,
+              -20
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "77bd3618-aa8c-4f41-9940-bef646b96507",
+      "name": "Rectangle 4",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "edf117ae-30bc-4846-9dd5-a00e2c300222",
+          "type": "rectangle",
+          "x": 0,
+          "y": 0,
+          "width": 40,
+          "height": 30
+        }
+      ],
+      "constraints": []
+    },
+    {
+      "id": "701d2a51-22bb-4a58-9efe-268b5df64b0b",
+      "name": "Circle 5",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "6f0f71b8-c229-4cae-bbf3-76dcebed16e5",
+          "type": "circle",
+          "x": 100,
+          "y": 0,
+          "radius": 5
+        }
+      ],
+      "constraints": []
+    },
+    {
+      "id": "4e88bb66-652c-49dc-a5fc-16130b1a518a",
+      "name": "Rectangle 6",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "2706ac3d-2a72-4548-99d1-7be1dd50722b",
+          "type": "rectangle",
+          "x": 0,
+          "y": 0,
+          "width": 40,
+          "height": 30
+        }
+      ],
+      "constraints": []
+    }
+  ],
+  "solids": [
+    {
+      "id": "ca49f7e3-f95f-41a3-9ce8-8643fb800bae",
+      "name": "Bracket 1",
+      "sketchId": "025704e5-50c5-44f5-af0f-d15ce9babeb7",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757",
+      "operation": "extrude",
+      "depth": 8
+    },
+    {
+      "id": "0ead7062-9919-4922-aa3f-846679ee0463",
+      "name": "Sector 2",
+      "sketchId": "16aabe9c-e7f0-44b7-8e67-6c19d1dc0356",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757",
+      "operation": "revolve",
+      "angle": 90,
+      "axis": "Y"
+    },
+    {
+      "id": "3ad52d17-bebe-40dd-b026-19f1bf791ede",
+      "name": "Ring 3",
+      "sketchId": "3658bb63-85ee-4201-8fb7-f98878e4bb14",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757",
+      "operation": "revolve",
+      "angle": 360,
+      "axis": "X"
+    },
+    {
+      "id": "7eeca3dd-2ebb-4ebe-b2f7-db60f3681c80",
+      "name": "Box",
+      "sketchId": "77bd3618-aa8c-4f41-9940-bef646b96507",
+      "operation": "extrude",
+      "depth": 20,
+      "position": [
+        100,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757"
+    },
+    {
+      "id": "3753f61b-b1d0-46c6-9320-d1e6c3314ea6",
+      "name": "Hole cutter",
+      "sketchId": "701d2a51-22bb-4a58-9efe-268b5df64b0b",
+      "operation": "extrude",
+      "depth": 22,
+      "position": [
+        0,
+        0,
+        -1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757"
+    },
+    {
+      "id": "8637a51c-011a-4754-8afe-225e42e94d5c",
+      "name": "Drilled Box",
+      "operation": "cut",
+      "operands": [
+        "7eeca3dd-2ebb-4ebe-b2f7-db60f3681c80",
+        "3753f61b-b1d0-46c6-9320-d1e6c3314ea6"
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757"
+    },
+    {
+      "id": "6a25341c-9a85-48c3-9d2a-2e0a792b88f1",
+      "name": "Rounded Drilled Box",
+      "operation": "fillet",
+      "operands": [
+        "8637a51c-011a-4754-8afe-225e42e94d5c"
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757",
+      "radius": 5,
+      "edges": "vertical"
+    },
+    {
+      "id": "9d5f2c1a-b057-4ec3-83b8-30afe5b5f680",
+      "name": "Tray",
+      "sketchId": "4e88bb66-652c-49dc-a5fc-16130b1a518a",
+      "operation": "extrude",
+      "depth": 20,
+      "position": [
+        0,
+        100,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757"
+    },
+    {
+      "id": "3ca06f77-e8f8-4dea-a023-23793cd35f9e",
+      "name": "Hollow Tray",
+      "operation": "shell",
+      "operands": [
+        "9d5f2c1a-b057-4ec3-83b8-30afe5b5f680"
+      ],
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#d97757",
+      "thickness": 2,
+      "openFace": "top"
+    }
+  ],
+  "circuit": {
+    "components": [],
+    "wires": []
+  },
+  "robot": {
+    "joints": [],
+    "scenario": {
+      "gravity": -9.81,
+      "duration": 5
+    },
+    "tests": []
+  },
+  "code": {
+    "language": "sparky",
+    "source": ""
+  },
+  "courses": {
+    "completed": []
+  },
+  "appearance": {
+    "theme": "daylight",
+    "accent": "#d97757"
+  },
+  "extensions": {}
+}

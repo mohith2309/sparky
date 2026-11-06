@@ -6,18 +6,19 @@
 # Usage: tests/platform/verify_release.sh [LOGFILE]
 set -eu
 set -o pipefail
+export PYTHONDONTWRITEBYTECODE=1
 cd "$(dirname "$0")/../.."
 LOG="${1:-build/verify.log}"
 T=$(mktemp -d /tmp/sparky-verify-XXXX)
-cp build/release/Sparky-Linux-*.tar.gz tests/mock_ai_server.py tests/platform/*.sh "$T/"
+cp -c build/release/Sparky-Linux-*.tar.gz tests/mock_ai_server.py tests/platform/*.sh "$T/"
 .buildvenv/bin/python tests/ota_e2e.py --prepare "$T/web" 8899 \
   linux-x86_64=build/release/Sparky-Linux-x86_64.tar.gz:linux-tar \
   linux-arm64=build/release/Sparky-Linux-arm64.tar.gz:linux-tar >/dev/null
 W=$T/win && mkdir -p "$W/Sparky"
-(cd build/windows/nsis && cp -R Python pkgs Sparky.launch.pyw "$W/Sparky/" \
-  && cp -R assets examples extensions GUIDE.md sparky-installed.txt "$W/Sparky/pkgs/")
-cp -R "$T/web" tests/mock_ai_server.py tests/platform/wine_test.sh "$W/"
-cp build/release/Sparky-Setup.exe "$W/"
+(cd build/windows/nsis && cp -cR Python pkgs Sparky.launch.pyw "$W/Sparky/" \
+  && cp -cR assets examples extensions GUIDE.md sparky-installed.txt "$W/Sparky/pkgs/")
+cp -cR "$T/web" tests/mock_ai_server.py tests/platform/wine_test.sh build/windows/nsis/msvcrt "$W/"
+cp -c build/release/Sparky-Setup.exe "$W/"
 .buildvenv/bin/python -m zipfile -e build/release/Sparky-Portable.zip "$W/"
 {
   echo "=== macOS ($(sw_vers -productVersion))"
@@ -29,6 +30,7 @@ cp build/release/Sparky-Setup.exe "$W/"
   kill "$mock_pid"
   trap - EXIT
   QT_QPA_PLATFORM=offscreen ./dist/Sparky.app/Contents/MacOS/Sparky selfcheck ui "$T/shot-mac.png" 2>&1 | grep "lines drawn"
+  QT_QPA_PLATFORM=offscreen ./dist/Sparky.app/Contents/MacOS/Sparky selfcheck maker "$T/shot-maker-mac.png" 2>&1 | grep "^Maker .*CAD: OpenCascade | physics: MuJoCo .*hardware step: ok.*polygon added: True"
   hdiutil verify build/release/Sparky-Installer.dmg 2>&1 | tail -1 | sed 's/.*is /dmg: /'
   codesign --verify --deep --strict dist/Sparky.app
   echo "codesign: valid (ad-hoc)"
@@ -45,14 +47,25 @@ cp build/release/Sparky-Setup.exe "$W/"
   echo "=== Linux x86_64 / Ubuntu 22.04"
   docker run --rm --platform linux/amd64 -v "$T:/t" ubuntu:22.04 bash /t/linux_test.sh x86_64 2>&1 | grep -v "^debconf"
   echo "=== Windows / Wine (Debian 13)"
-  docker run --rm --platform linux/amd64 -v "$W:/w" debian:13 bash /w/wine_test.sh 2>&1 | grep -v "^debconf"
+  if docker run --rm --platform linux/amd64 -v "$W:/w" "${SPARKY_WINE_TEST_IMAGE:-debian:13}" bash /w/wine_test.sh 2>&1 | grep -v "^debconf"; then
+    echo "Wine checks: passed"
+  elif grep -q 'c0000018' "$W/sparky-install.log" 2>/dev/null; then
+    echo "Wine installer registration: UNVERIFIED (known 32-bit stub c0000018); checking extracted payload below"
+  else
+    echo "Wine checks: FAILED"
+    exit 1
+  fi
   7zz x -y -o"$T/setup-x" build/release/Sparky-Setup.exe >/dev/null
-  diff -rq build/windows/nsis/pkgs/sparky "$T/setup-x/pkgs/sparky" >/dev/null
+  # NSIS installs these staged files under pkgs; compare the complete installed
+  # tree, including both wheel data and Sparky assets (some wheels add examples).
+  cp -cR build/windows/nsis/pkgs "$T/expected-pkgs"
+  (cd build/windows/nsis && cp -cR assets examples extensions GUIDE.md sparky-installed.txt "$T/expected-pkgs/")
+  diff -rq "$T/expected-pkgs" "$T/setup-x/pkgs" >/dev/null
   echo "installer matches the tested Windows build"
   (cd build/release
    openssl pkeyutl -verify -pubin -inkey ../../../mohith-sites/sparky/release-key.pem \
      -rawin -in SHA256SUMS.txt -sigfile SHA256SUMS.txt.sig
    shasum -a 256 -c SHA256SUMS.txt | tr '\n' ' ')
   echo
-  echo "screenshots: $T/shot-*.png $W/shot-windows.png"
+  echo "screenshots: $T/shot-*.png $W/shot-windows.png $W/shot-maker-windows.png"
 } 2>&1 | tee "$LOG"

@@ -113,8 +113,68 @@ def arduino_selfcheck():
     return " | ".join(parts)
 
 
+def maker_selfcheck(out):
+    """Open the 4.0 Maker (offscreen if there's no screen) on the starter project,
+    visit every workspace, run a hardware step, add a polygon, export a URDF robot
+    and save a screenshot. Nothing is written outside a temporary folder."""
+    import os
+    import tempfile
+    os.environ.setdefault("SPARKY_SETTINGS_FILE", os.path.join(tempfile.mkdtemp(), "s.ini"))
+    from PyQt6.QtWidgets import QApplication
+    from .ide.theme import load_fonts
+    from .paths import ASSETS_DIR
+    qt = QApplication.instance() or QApplication(sys.argv[:1])
+    load_fonts(ASSETS_DIR)
+    from .maker.courses import smart_barrier
+    from .maker.geometry import GeometryEngine, kernel_available
+    from .maker.robotics import RobotSimulation, export_urdf, physics_available
+    from .maker.workspace import MakerWindow
+    # Exercise native code, rather than reporting only find_spec availability.
+    starter = smart_barrier()
+    geometry = GeometryEngine(starter.data).build()
+    if kernel_available():
+        assert geometry.shapes and all(shape.val().isValid() and shape.val().Volume() > 0 for shape in geometry.shapes.values())
+        with tempfile.TemporaryDirectory() as folder:
+            solid = next(iter(geometry.shapes))
+            geometry.export(solid, os.path.join(folder, "probe.step"))
+            assert os.path.getsize(os.path.join(folder, "probe.step")) > 100
+    simulation = RobotSimulation(starter.data, geometry)
+    frame = simulation.step(.02)
+    assert frame.time > 0 and frame.meshes
+    if physics_available():
+        assert frame.mode.startswith('MuJoCo')
+    window = MakerWindow()
+    window.project = starter
+    window.refresh(True)
+    window.resize(1280, 800)
+    window.show()
+    pages = window.pages.count()
+    for row in range(pages):
+        window.pages.setCurrentIndex(row)
+        qt.processEvents()
+    outcome = window.run_code()
+    parts = len(window.project.data["solids"])
+    window.add_shape("polygon")
+    added = len(window.project.data["solids"]) - parts
+    with tempfile.TemporaryDirectory() as folder:
+        urdf_files = sorted(p.suffix for p in export_urdf(window.project.data, folder).iterdir())
+    window.go('Design')
+    for _ in range(20):
+        qt.processEvents()
+    window.grab().save(out)
+    print(f"Maker {__version__} | CAD: {'OpenCascade' if kernel_available() else 'basic geometry'} | "
+          f"physics: {'MuJoCo' if physics_available() else 'kinematic preview'} | pages: {pages} | "
+          f"hardware step: {'ok' if outcome else 'failed'} | polygon added: {added == 1} | "
+          f"urdf: {urdf_files.count('.stl')} meshes + {urdf_files.count('.urdf')} robot | screenshot: {out}")
+    window.project.saved_revision = window.project.data["revision"]
+    window.close()
+
+
 def main():
     args = sys.argv[1:]
+    if args[:2] == ["selfcheck", "maker"]:
+        maker_selfcheck(args[2] if len(args) > 2 else "sparky-maker-selfcheck.png")
+        return
     if args[:2] == ["selfcheck", "arduino"]:
         print(arduino_selfcheck())
         return

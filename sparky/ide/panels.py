@@ -427,7 +427,7 @@ class ExtensionsPanel(QWidget):
         if path:
             try:
                 self.installed_ok(vscode.install_vsix(path))
-            except vscode.ExtensionError as err:
+            except (vscode.ExtensionError, OSError) as err:
                 self.status.setText("⚠️ " + str(err))
 
     def installed_ok(self, summary):

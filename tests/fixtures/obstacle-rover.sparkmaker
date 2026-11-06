@@ -1,0 +1,530 @@
+{
+  "format": "sparky-maker",
+  "schemaVersion": 1,
+  "id": "3f7d2c1a-5b8e-4a96-9c0d-7e1f2a3b4c5d",
+  "name": "Obstacle rover",
+  "units": "mm",
+  "revision": 0,
+  "createdAt": "2026-10-27T00:00:00Z",
+  "updatedAt": "2026-10-27T00:00:00Z",
+  "sketches": [
+    {
+      "id": "chassis-sketch",
+      "name": "Rectangle 1",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "82ad05eb-c23c-47af-bef5-45544aca86f1",
+          "type": "rectangle",
+          "x": 0,
+          "y": 0,
+          "width": 160,
+          "height": 120
+        }
+      ],
+      "constraints": []
+    },
+    {
+      "id": "wheelL-sketch",
+      "name": "Circle 2",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "af348826-8b5b-42ed-8fe5-d5f4545e39ff",
+          "type": "circle",
+          "x": 0,
+          "y": 0,
+          "radius": 35
+        }
+      ],
+      "constraints": []
+    },
+    {
+      "id": "wheelR-sketch",
+      "name": "Circle 3",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "db08fde8-a705-42a5-917b-3943d996474d",
+          "type": "circle",
+          "x": 0,
+          "y": 0,
+          "radius": 35
+        }
+      ],
+      "constraints": []
+    },
+    {
+      "id": "eye-sketch",
+      "name": "Rectangle 4",
+      "plane": "XY",
+      "entities": [
+        {
+          "id": "9338bef8-5f84-4494-83e2-034f0995a434",
+          "type": "rectangle",
+          "x": 0,
+          "y": 0,
+          "width": 20,
+          "height": 46
+        }
+      ],
+      "constraints": []
+    }
+  ],
+  "solids": [
+    {
+      "id": "chassis",
+      "name": "Chassis",
+      "sketchId": "chassis-sketch",
+      "operation": "extrude",
+      "depth": 30,
+      "position": [
+        0,
+        0,
+        20
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#6a9bcc"
+    },
+    {
+      "id": "wheelL",
+      "name": "Left wheel",
+      "sketchId": "wheelL-sketch",
+      "operation": "extrude",
+      "depth": 20,
+      "position": [
+        0,
+        80,
+        35
+      ],
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "color": "#3d3d3a"
+    },
+    {
+      "id": "wheelR",
+      "name": "Right wheel",
+      "sketchId": "wheelR-sketch",
+      "operation": "extrude",
+      "depth": 20,
+      "position": [
+        0,
+        -60,
+        35
+      ],
+      "rotation": [
+        90,
+        0,
+        0
+      ],
+      "color": "#3d3d3a"
+    },
+    {
+      "id": "eye",
+      "name": "Sensor",
+      "sketchId": "eye-sketch",
+      "operation": "extrude",
+      "depth": 22,
+      "position": [
+        78,
+        0,
+        50
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#e3b341"
+    }
+  ],
+  "circuit": {
+    "components": [
+      {
+        "id": "board",
+        "kind": "uno",
+        "name": "Arduino Uno",
+        "position": [
+          30,
+          60
+        ],
+        "properties": {}
+      },
+      {
+        "id": "driverL",
+        "kind": "motor_driver",
+        "name": "Left driver",
+        "position": [
+          330,
+          40
+        ],
+        "properties": {}
+      },
+      {
+        "id": "driverR",
+        "kind": "motor_driver",
+        "name": "Right driver",
+        "position": [
+          330,
+          250
+        ],
+        "properties": {}
+      },
+      {
+        "id": "motorL",
+        "kind": "motor",
+        "name": "Left wheel motor",
+        "position": [
+          610,
+          40
+        ],
+        "properties": {
+          "resistance": 20
+        }
+      },
+      {
+        "id": "motorR",
+        "kind": "motor",
+        "name": "Right wheel motor",
+        "position": [
+          610,
+          250
+        ],
+        "properties": {
+          "resistance": 20
+        }
+      },
+      {
+        "id": "sonar",
+        "kind": "distance_sensor",
+        "name": "Distance sensor",
+        "position": [
+          330,
+          470
+        ],
+        "properties": {
+          "value": 1000
+        }
+      }
+    ],
+    "wires": [
+      {
+        "id": "3ff69483-ce56-48a2-ab81-c49b8adb6a9f",
+        "from": {
+          "componentId": "board",
+          "pin": "5V"
+        },
+        "to": {
+          "componentId": "driverL",
+          "pin": "VCC"
+        },
+        "color": "#df715a"
+      },
+      {
+        "id": "74b0f48f-86ff-423e-94f1-f6f9de6ac1cd",
+        "from": {
+          "componentId": "board",
+          "pin": "5V"
+        },
+        "to": {
+          "componentId": "driverL",
+          "pin": "VM"
+        },
+        "color": "#df715a"
+      },
+      {
+        "id": "e42f9274-cd93-4bed-9360-ade8f1bc5ea9",
+        "from": {
+          "componentId": "board",
+          "pin": "GND"
+        },
+        "to": {
+          "componentId": "driverL",
+          "pin": "GND"
+        },
+        "color": "#52657b"
+      },
+      {
+        "id": "0daa25f9-36ff-4f53-9e7e-843b21177c64",
+        "from": {
+          "componentId": "board",
+          "pin": "D2"
+        },
+        "to": {
+          "componentId": "driverL",
+          "pin": "IN1"
+        },
+        "color": "#6a9bcc"
+      },
+      {
+        "id": "84880135-3102-44a3-8cc3-c9f0ebdb6ab8",
+        "from": {
+          "componentId": "board",
+          "pin": "D3"
+        },
+        "to": {
+          "componentId": "driverL",
+          "pin": "IN2"
+        },
+        "color": "#788c5d"
+      },
+      {
+        "id": "11a6b90e-5e7e-4f66-8229-8b0f5443c23c",
+        "from": {
+          "componentId": "board",
+          "pin": "D5"
+        },
+        "to": {
+          "componentId": "driverL",
+          "pin": "EN"
+        },
+        "color": "#b39ae6"
+      },
+      {
+        "id": "a28fe120-aa2e-4124-8a91-971c98cc30bb",
+        "from": {
+          "componentId": "driverL",
+          "pin": "OUT1"
+        },
+        "to": {
+          "componentId": "motorL",
+          "pin": "+"
+        },
+        "color": "#d97757"
+      },
+      {
+        "id": "3292e4ee-c05d-4db3-b604-fa53616605c6",
+        "from": {
+          "componentId": "driverL",
+          "pin": "OUT2"
+        },
+        "to": {
+          "componentId": "motorL",
+          "pin": "-"
+        },
+        "color": "#52657b"
+      },
+      {
+        "id": "b313505a-6262-40d4-9122-3bcf3fa07041",
+        "from": {
+          "componentId": "board",
+          "pin": "5V"
+        },
+        "to": {
+          "componentId": "driverR",
+          "pin": "VCC"
+        },
+        "color": "#df715a"
+      },
+      {
+        "id": "70855550-d2c8-42d6-9796-5bcc005b2e1e",
+        "from": {
+          "componentId": "board",
+          "pin": "5V"
+        },
+        "to": {
+          "componentId": "driverR",
+          "pin": "VM"
+        },
+        "color": "#df715a"
+      },
+      {
+        "id": "202eecad-3e0d-44bc-834a-9d05980aee95",
+        "from": {
+          "componentId": "board",
+          "pin": "GND"
+        },
+        "to": {
+          "componentId": "driverR",
+          "pin": "GND"
+        },
+        "color": "#52657b"
+      },
+      {
+        "id": "09e11b06-c5e1-4575-a374-be13f68a40f8",
+        "from": {
+          "componentId": "board",
+          "pin": "D4"
+        },
+        "to": {
+          "componentId": "driverR",
+          "pin": "IN1"
+        },
+        "color": "#6a9bcc"
+      },
+      {
+        "id": "960bbacc-e2ff-4d37-abfc-676b23a5ddd8",
+        "from": {
+          "componentId": "board",
+          "pin": "D12"
+        },
+        "to": {
+          "componentId": "driverR",
+          "pin": "IN2"
+        },
+        "color": "#788c5d"
+      },
+      {
+        "id": "d3ba0a0a-9711-4395-a696-4e089f4d4541",
+        "from": {
+          "componentId": "board",
+          "pin": "D6"
+        },
+        "to": {
+          "componentId": "driverR",
+          "pin": "EN"
+        },
+        "color": "#b39ae6"
+      },
+      {
+        "id": "b69fba53-330e-456c-a523-1750a881e2c6",
+        "from": {
+          "componentId": "driverR",
+          "pin": "OUT1"
+        },
+        "to": {
+          "componentId": "motorR",
+          "pin": "+"
+        },
+        "color": "#d97757"
+      },
+      {
+        "id": "0072d716-006e-4d77-ab07-78b732197c9c",
+        "from": {
+          "componentId": "driverR",
+          "pin": "OUT2"
+        },
+        "to": {
+          "componentId": "motorR",
+          "pin": "-"
+        },
+        "color": "#52657b"
+      },
+      {
+        "id": "9b57bc17-a4a7-4624-a45c-7b6dad1c724f",
+        "from": {
+          "componentId": "board",
+          "pin": "5V"
+        },
+        "to": {
+          "componentId": "sonar",
+          "pin": "VCC"
+        },
+        "color": "#df715a"
+      },
+      {
+        "id": "3d461024-aa66-4bce-b732-e3e9f9046b45",
+        "from": {
+          "componentId": "board",
+          "pin": "GND"
+        },
+        "to": {
+          "componentId": "sonar",
+          "pin": "GND"
+        },
+        "color": "#52657b"
+      },
+      {
+        "id": "89226464-dd50-4bb1-a811-bc6be833a84c",
+        "from": {
+          "componentId": "board",
+          "pin": "D7"
+        },
+        "to": {
+          "componentId": "sonar",
+          "pin": "TRIG"
+        },
+        "color": "#e3b341"
+      },
+      {
+        "id": "fb8a6b24-2419-4c84-b81f-b213cd7c7188",
+        "from": {
+          "componentId": "board",
+          "pin": "D8"
+        },
+        "to": {
+          "componentId": "sonar",
+          "pin": "ECHO"
+        },
+        "color": "#7b9d6f"
+      }
+    ]
+  },
+  "robot": {
+    "joints": [],
+    "scenario": {
+      "gravity": -9.81,
+      "duration": 5
+    },
+    "tests": [
+      {
+        "name": "Rover never bumps into anything",
+        "kind": "rover_no_collision"
+      },
+      {
+        "name": "Rover explores at least 1.5 m",
+        "kind": "rover_travel",
+        "minimum": 1500
+      }
+    ]
+  },
+  "code": {
+    "language": "sparky",
+    "source": "# Obstacle-avoiding rover: look ahead, then turn or drive.\nread distance D7 D8 into gap\nif gap < 35\n  # Too close: spin right (left wheel forward, right wheel back).\n  write D2 high\n  write D3 low\n  write D4 low\n  write D12 high\n  pwm D5 to 0.7\n  pwm D6 to 0.7\nelse\n  # The road is clear: drive forward.\n  write D2 high\n  write D3 low\n  write D4 high\n  write D12 low\n  pwm D5 to 0.8\n  pwm D6 to 0.8\nend\n"
+  },
+  "courses": {
+    "completed": [],
+    "active": "rover"
+  },
+  "appearance": {
+    "theme": "daylight",
+    "accent": "#d97757"
+  },
+  "extensions": {
+    "rover": {
+      "leftMotorId": "motorL",
+      "rightMotorId": "motorR",
+      "sensorId": "sonar",
+      "arena": {
+        "width": 2000,
+        "height": 1400
+      },
+      "start": {
+        "x": 250,
+        "y": 700,
+        "heading": 0
+      },
+      "obstacles": [
+        {
+          "x": 900,
+          "y": 450,
+          "width": 200,
+          "height": 500
+        },
+        {
+          "x": 1500,
+          "y": 120,
+          "width": 160,
+          "height": 360
+        },
+        {
+          "x": 1450,
+          "y": 1000,
+          "width": 320,
+          "height": 160
+        }
+      ],
+      "radius": 90,
+      "wheelBase": 140,
+      "maxSpeed": 250,
+      "duration": 20
+    }
+  }
+}
