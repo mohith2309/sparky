@@ -216,3 +216,7 @@ Not a scan. New untrusted inputs were reviewed by hand:
 - Build sheet: every project value is escaped, the preview does not follow links, and a test covers a script-tag project name.
 - Ask Spark: sends a project summary and at most 2000 characters of code, only when a model is set up, and respects offline and classroom settings.
 - `recent.json` holds local paths only; opening one uses the normal validated loader.
+
+## Codex review, 2026-11-06
+
+Codex (GPT-6.1 Sol) reviewed the native app by hand in one pass. The canonical Codex Security workflow did not complete: its launcher refused the artifact folder, and coverage outside the six priority modules is partial. Report: `build/security-4.0/report.md` (not committed). Two low findings, both fixed with checks in `tests/test_native_security.py`: a small project could demand huge meshes in basic geometry mode (now a point budget), and a small .vsix could inflate its manifest in memory (now a bounded read).

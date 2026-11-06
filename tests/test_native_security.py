@@ -301,6 +301,28 @@ for label, source in [("thousands of minus signs", "-" * 100000 + "1"),
         soft = True
     check("maker expressions fail with a friendly error: " + label, soft)
 
+# Codex scan 2026-11-06: a small file must not be able to demand huge memory.
+big = sandbox / "bomb.vsix"
+with zipfile.ZipFile(big, "w", zipfile.ZIP_DEFLATED) as bomb:
+    bomb.writestr("extension/package.json", '{"name":"a","x":"' + " " * (6 * 1024 * 1024) + '"}')
+check("a .vsix manifest that inflates past the limit is refused", big.stat().st_size < 100000 and rejected(lambda: vscode.install_vsix(big)))
+from sparky.maker import geometry as maker_geometry
+from sparky.maker.project import MakerProject
+heavy = MakerProject()
+corners = [[10 + i, 0] for i in range(4)] + [[13, 10], [10, 10]]
+for _ in range(30):
+    heavy.add_profile(corners, revolve={"angle": 360, "axis": "Y"})
+try:
+    limit, maker_geometry.MAX_MESH_POINTS = maker_geometry.MAX_MESH_POINTS, 5000
+    maker_geometry._built.clear()
+    maker_geometry.GeometryEngine(heavy.data, use_kernel=False).build()
+    refused = False
+except ProjectError:
+    refused = True
+finally:
+    maker_geometry.MAX_MESH_POINTS = limit
+check("a project too big to mesh is refused before it is built", refused)
+
 win.close()
 shutil.rmtree(sandbox, ignore_errors=True)
 shutil.rmtree(short_tmp, ignore_errors=True)

@@ -117,7 +117,11 @@ def install_vsix(vsix_path):
         raise ExtensionError(f"That isn't a VS Code extension file ({err}).")
     with archive:
         try:
-            manifest = parse_jsonc(archive.read("extension/package.json").decode("utf-8-sig"))
+            with archive.open("extension/package.json") as member:
+                raw = member.read(MAX_FILE + 1)     # stop early: a tiny .vsix can inflate to gigabytes
+            if len(raw) > MAX_FILE:
+                raise ExtensionError("That .vsix has an oversized extension/package.json.")
+            manifest = parse_jsonc(raw.decode("utf-8-sig"))
         except KeyError:
             raise ExtensionError("That .vsix has no extension/package.json.")
         except (ValueError, UnicodeDecodeError):

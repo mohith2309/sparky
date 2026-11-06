@@ -186,6 +186,7 @@ def pattern_step(solid):
     return solid['angle'] / (solid['count'] if solid['angle'] == 360 else solid['count'] - 1)
 
 
+MAX_MESH_POINTS = 3_000_000
 _built = OrderedDict()      # finished solids, so an edit rebuilds only what it touched
 
 
@@ -216,6 +217,7 @@ class GeometryEngine:
             raise ProjectError('The CAD kernel is not installed in this runtime.')
         self.shapes = {}
         self.meshes = {}
+        self.mesh_points = 0
 
     def build(self):
         by_sketch = {s['id']: s for s in self.project['sketches']}
@@ -235,6 +237,13 @@ class GeometryEngine:
             while len(_built) > 256:
                 _built.popitem(last=False)
         return self
+
+    def _spend(self, sketch, solid):
+        """Refuse a project whose meshes would be enormous, before any of it is allocated."""
+        rows = 2 if solid['operation'] == 'extrude' else max(8, round(48 * solid['angle'] / 360)) + 1
+        self.mesh_points += rows * sum(len(_ring(entity)) for entity in sketch['entities'])
+        if self.mesh_points > MAX_MESH_POINTS:
+            raise ProjectError('This project is too detailed to draw without the CAD engine.')
 
     def _operand(self, solid_id):
         if solid_id not in self.shapes:
@@ -272,6 +281,7 @@ class GeometryEngine:
             if solid['operation'] not in ('extrude', 'revolve'):
                 raise ProjectError('Boolean operations, patterns, mirrors, rounding, bevelling and hollowing need the CAD engine. Open this project with scripts/run_maker.sh.')
             build = _basic_mesh if solid['operation'] == 'extrude' else _revolve_mesh
+            self._spend(by_sketch[solid['sketchId']], solid)
             self.meshes[solid['id']] = build(by_sketch[solid['sketchId']], solid)
             return
         try:
