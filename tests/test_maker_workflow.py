@@ -446,6 +446,22 @@ class Window(unittest.TestCase):
         self.assertIn('A moving machine', text)
         self.assertNotIn(str(Path.home()), text)
 
+    def test_4x_starts_in_the_maker_and_can_reach_the_code_editor(self):
+        from unittest import mock
+        from sparky.ide import app as ide
+        with mock.patch.object(ide, '__version__', '4.0.0'):
+            self.assertTrue(ide.starts_in_maker([]))
+            self.assertFalse(ide.starts_in_maker(['game.spark']))
+        with mock.patch.object(ide, '__version__', '3.0.0'):
+            self.assertFalse(ide.starts_in_maker([]))
+        tool = self.w.bar_tools['code-editor'][0]
+        self.assertFalse(tool.isVisibleTo(self.w))
+        opened = []
+        self.w.code_opener = lambda: opened.append(1)
+        self.assertTrue(tool.isVisibleTo(self.w))
+        tool.click()
+        self.assertEqual(opened, [1])
+
     def test_timeline_adds_and_moves_keys(self):
         w = self.w
         self.load(smart_barrier())

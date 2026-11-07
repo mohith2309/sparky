@@ -53,6 +53,7 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
         self.colors = design.theme('daylight')
         self.scale = 1
         self.coach_note = ''
+        self._code_opener = None
         self.spark_worker = None
         self.focus_targets = {}
         self.tinted_tools = []
@@ -150,6 +151,7 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
         row.addWidget(self.alpha_badge)
         self.bar_tools = {}
         for key, glyph, label, tip, slot in (('undo', 'undo', '', 'Undo (Ctrl+Z)', self.undo), ('redo', 'redo', '', 'Redo (Ctrl+Shift+Z)', self.redo),
+                                             ('code-editor', 'stage_code', 'Code editor', 'Open the full Sparky code editor', self.open_code_editor),
                                              ('learn', 'book', 'Learn', 'Courses', lambda: self.go('Learn')),
                                              ('cloud', 'cloud', 'Cloud', 'Cloud projects and your account', lambda: self.go('Account')),
                                              ('theme', 'moon', '', 'Light or dark', self.toggle_theme),
@@ -167,6 +169,7 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
             row.addWidget(tool)
             self.bar_tools[key] = (tool, glyph)
         self.theme_toggle = self.bar_tools['theme'][0]
+        self.bar_tools['code-editor'][0].setVisible(False)
         menu = QMenu(self)
         for name, action in [('New project', self.new), ('Open project…', self.open), ('Saved versions', self.show_versions)]:
             menu.addAction(name, action)
@@ -182,6 +185,19 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
         row.addSpacing(4)
         row.addWidget(compact(button('Save', self.save), True))
         return bar
+
+    @property
+    def code_opener(self):
+        return self._code_opener
+
+    @code_opener.setter
+    def code_opener(self, opener):
+        self._code_opener = opener
+        self.bar_tools['code-editor'][0].setVisible(opener is not None)
+
+    def open_code_editor(self):
+        if self._code_opener:
+            self._code_opener()
 
     @staticmethod
     def _brand_icon():

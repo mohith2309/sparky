@@ -729,9 +729,18 @@ class MainWindow(QMainWindow):
 
     def show_maker_workspace(self):
         from ..maker.workspace import MakerWindow
-        self.maker_window = MakerWindow(self)
+        if getattr(self, "maker_window", None) is None:
+            self.maker_window = MakerWindow()
+            self.maker_window.code_opener = self.show_code_window
+            self.maker_window.destroyed.connect(lambda *_: setattr(self, "maker_window", None))
         self.maker_window.show()
         self.maker_window.raise_()
+        self.maker_window.activateWindow()
+
+    def show_code_window(self):
+        self.show()
+        self.raise_()
+        self.activateWindow()
 
     def show_home(self):
         self.home_page.refresh()
@@ -2462,6 +2471,8 @@ class MainWindow(QMainWindow):
                 QMessageBox.information(self, "Sparky went back a version", sparky_boot.notice)
         except ImportError:
             pass
+        if not self.isVisible():
+            return      # the Maker is the front door: the editor's welcome waits until it is opened
         just = self.settings.value("updates/just_updated", "", type=str)
         if just:
             self.settings.remove("updates/just_updated")
@@ -2561,6 +2572,11 @@ class SparkyApp(QApplication):
         return super().event(event)
 
 
+def starts_in_maker(files):
+    """4.x opens on the Maker. Opening a program file still goes straight to the code editor."""
+    return __version__.startswith("4.") and not files
+
+
 def main():
     early = prefs.open_settings()
     scale = early.value("ui_scale", 100, type=int)
@@ -2590,7 +2606,10 @@ def main():
     app.window = window
     server.files_received.connect(lambda paths: [window.open_path(p) for p in paths] or
                                   (window.show(), window.raise_(), window.activateWindow()))
-    window.show()
+    if starts_in_maker(files + app.pending):
+        window.show_maker_workspace()
+    else:
+        window.show()
     for path in files + app.pending:
         window.open_path(path)
     sys.exit(app.exec())
