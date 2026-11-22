@@ -7,7 +7,7 @@ from pathlib import Path
 from PyQt6.QtCore import QSize, Qt, QTimer
 from PyQt6.QtGui import QAction, QColor, QKeySequence
 from PyQt6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox,
-                             QPushButton, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
+                             QPushButton, QScrollArea, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 from ..ide import design, mascot
 from ..ide.projects import atomic_write, user_root
@@ -27,14 +27,23 @@ from .pages.plan import PlanPage
 from .pages.settings import SettingsPage
 from .pages.testing import TestPage
 from .pages.wire import WirePage
-from .project import MakerProject, ProjectError, validate_project
+from .project import MakerProject, ProjectError, identifier, new_project, validate_project
 from .robotics import physics_available
 from .ui import compact, maker_qss, text
+from .guide import GO, PRESS, Session, current as guide_current
 from .widgets import PathBar, Spotlight, Toast, stage_colors
-from .workflow import STAGES, live_circuit, next_step, stages
+from .workflow import KINDS, STAGES, kind_of, live_circuit, next_step, stages
 
 PAGES = ('Start', 'Plan', 'Design', 'Wire', 'Code', 'Move', 'Test', 'Make', 'Learn', 'Customize', 'Account')
 ALIASES = {'Animate': 'Move'}
+
+
+SPARK_MODES = (('guide', 'Guide me'), ('hints', 'Hints only'), ('quiet', 'Quiet'))
+
+
+def _now():
+    import time
+    return time.monotonic()
 
 
 class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, TestPage, MakePage, LearnPage, SettingsPage, QMainWindow):
@@ -43,7 +52,7 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setMinimumSize(960, 640)
         self.resize(1380, 900)
-        self.project = MakerProject()
+        self.project = self.start_fresh(MakerProject())
         self.geometry = None
         self.simulation = None
         self.rover_result = None
@@ -52,10 +61,21 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
         self.made = set()
         self.colors = design.theme('daylight')
         self.scale = 1
+        self.focus_targets = {}
         self.coach_note = ''
+        self.spark_message = None
+        self.spark_mode = self.settings().value('maker/sparkMode', 'guide')
+        self.first_run_seen = self.settings().value('maker/firstRunSeen', 'false') == 'true'
+        self.step_since = (None, 0.0)
+        self._last_snapshot = 0.0
+        self.guide_hidden = self.spark_mode == 'quiet'
+        self.guide_skipped = set()
+        self.guide_index = None
+        self.guide_jump = True
+        self.ran_code = False
+        self.spotlight_target = None
         self._code_opener = None
         self.spark_worker = None
-        self.focus_targets = {}
         self.tinted_tools = []
         self._refreshing = False
         self._autosave_revision = None
@@ -70,6 +90,9 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
         root.addWidget(self._app_bar())
         self.path = PathBar(STAGES)
         self.path.chosen.connect(lambda key: self.go(self.stage_page(key)))
+        for key, stage in self.path.buttons.items():
+            self.focus_targets['stage-' + key] = stage
+            stage.image = art(f'stage-{key}.png')
         root.addWidget(self.path)
         self.pages = QStackedWidget()
         root.addWidget(self.pages, 1)
@@ -92,7 +115,7 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
         self.cloud_panel.status_changed.connect(self.tell)
         self.pages.addWidget(scroll(self.cloud_panel))
         self.pages.currentChanged.connect(self.page_changed)
-        for shortcut, callback in [('Ctrl+S', self.save), ('Ctrl+O', self.open), ('Ctrl+Z', self.undo), ('Ctrl+Shift+Z', self.redo)]:
+        for shortcut, callback in [('Ctrl+S', self.save_now), ('Ctrl+O', self.open), ('Ctrl+Z', self.undo), ('Ctrl+Shift+Z', self.redo)]:
             self._shortcut(shortcut, callback)
         for number, (key, _title) in enumerate(STAGES, 1):
             self._shortcut(f'Ctrl+{number}', lambda k=key: self.go(self.stage_page(k)))
@@ -109,7 +132,15 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
         self.autosave = QTimer(self)
         self.autosave.setInterval(5000)
         self.autosave.timeout.connect(self.save_recovery)
+        self.autosave.timeout.connect(self.autosave_project)
         self.autosave.start()
+        self.message_timer = QTimer(self)
+        self.message_timer.setSingleShot(True)
+        self.message_timer.timeout.connect(self.clear_message)
+        self.stuck_timer = QTimer(self)
+        self.stuck_timer.setInterval(15000)
+        self.stuck_timer.timeout.connect(self.check_stuck)
+        self.stuck_timer.start()
         self.refresh(fit=True)
         self.go('Start')
 
@@ -136,12 +167,34 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
         self.brand.setCursor(Qt.CursorShape.PointingHandCursor)
         self.brand.clicked.connect(lambda _checked=False: self.go('Start'))
         row.addWidget(self.brand)
+        row.addSpacing(6)
+        self.rooms = QFrame()
+        self.rooms.setObjectName('MakerRooms')
+        rooms = QHBoxLayout(self.rooms)
+        rooms.setContentsMargins(3, 3, 3, 3)
+        rooms.setSpacing(2)
+        maker_room = QPushButton('Maker')
+        maker_room.setObjectName('MakerRoom')
+        maker_room.setCheckable(True)
+        maker_room.setChecked(True)
+        maker_room.setAccessibleName('Maker room, open')
+        rooms.addWidget(maker_room)
+        self.studio_room = QPushButton('Code Studio')
+        self.studio_room.setObjectName('MakerRoom')
+        self.studio_room.setToolTip('Classic Sparky: drawing, games, music, Python and Arduino')
+        self.studio_room.setAccessibleName('Open the Code Studio')
+        self.studio_room.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.studio_room.clicked.connect(lambda _checked=False: self.open_code_editor())
+        rooms.addWidget(self.studio_room)
+        self.rooms.setVisible(False)
+        row.addWidget(self.rooms)
         row.addSpacing(8)
         self.project_name = QLineEdit(self.project.data['name'])
         self.project_name.setObjectName('MakerProjectName')
         self.project_name.setAccessibleName('Project name')
         self.project_name.setMinimumWidth(120)
         self.project_name.setMaximumWidth(280)
+        self.project_name.setCursorPosition(0)
         self.project_name.editingFinished.connect(self.rename_project)
         row.addWidget(self.project_name)
         self.save_state = text('', 'MakerSaved', False)
@@ -151,7 +204,6 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
         row.addWidget(self.alpha_badge)
         self.bar_tools = {}
         for key, glyph, label, tip, slot in (('undo', 'undo', '', 'Undo (Ctrl+Z)', self.undo), ('redo', 'redo', '', 'Redo (Ctrl+Shift+Z)', self.redo),
-                                             ('code-editor', 'stage_code', 'Code editor', 'Open the full Sparky code editor', self.open_code_editor),
                                              ('learn', 'book', 'Learn', 'Courses', lambda: self.go('Learn')),
                                              ('cloud', 'cloud', 'Cloud', 'Cloud projects and your account', lambda: self.go('Account')),
                                              ('theme', 'moon', '', 'Light or dark', self.toggle_theme),
@@ -169,10 +221,17 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
             row.addWidget(tool)
             self.bar_tools[key] = (tool, glyph)
         self.theme_toggle = self.bar_tools['theme'][0]
-        self.bar_tools['code-editor'][0].setVisible(False)
+        self.theme_toggle.setVisible(False)
+        self.bar_tools['settings'][0].setVisible(False)
+        self.bar_tools['code-editor'] = (self.studio_room, None)
         menu = QMenu(self)
-        for name, action in [('New project', self.new), ('Open project…', self.open), ('Saved versions', self.show_versions)]:
-            menu.addAction(name, action)
+        for name, action in [('New project', self.new), ('Open project…', self.open), ('Save a copy…', self.save),
+                             ('Saved versions', self.show_versions), (None, None), ('Light or dark', self.toggle_theme),
+                             ('Appearance and text size', lambda: self.go('Customize'))]:
+            if name is None:
+                menu.addSeparator()
+            else:
+                menu.addAction(name, action)
         more = QToolButton()
         more.setObjectName('MakerBar')
         more.setAccessibleName('Project menu')
@@ -182,8 +241,6 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
         more.setIconSize(QSize(18, 18))
         row.addWidget(more)
         self.bar_tools['more'] = (more, 'menu_dots')
-        row.addSpacing(4)
-        row.addWidget(compact(button('Save', self.save), True))
         return bar
 
     @property
@@ -193,7 +250,7 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
     @code_opener.setter
     def code_opener(self, opener):
         self._code_opener = opener
-        self.bar_tools['code-editor'][0].setVisible(opener is not None)
+        self.rooms.setVisible(opener is not None)
 
     def open_code_editor(self):
         if self._code_opener:
@@ -205,14 +262,15 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
         return QIcon(mascot.pixmap(24, 'happy'))
 
     def _coach_bar(self):
+        """Spark: big, friendly and always here. One step at a time, pointing at the control."""
         self.coach = QFrame()
         self.coach.setObjectName('MakerCoach')
         stack = QVBoxLayout(self.coach)
-        stack.setContentsMargins(16, 8, 16, 8)
+        stack.setContentsMargins(14, 8, 14, 8)
         stack.setSpacing(6)
         self.ask_row = QWidget()
         ask = QVBoxLayout(self.ask_row)
-        ask.setContentsMargins(52, 0, 0, 2)
+        ask.setContentsMargins(100, 0, 0, 2)
         ask.setSpacing(4)
         self.ask_answer = text('', 'MakerBody2')
         self.ask_answer.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -226,35 +284,115 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
         self.ask_row.hide()
         stack.addWidget(self.ask_row)
         row = QHBoxLayout()
-        row.setSpacing(12)
+        row.setSpacing(10)
         stack.addLayout(row)
         self.coach_face = QLabel()
-        self.coach_face.setFixedSize(40, 44)
+        self.coach_face.setFixedSize(84, 84)
         self.coach_face.setAlignment(Qt.AlignmentFlag.AlignCenter)
         row.addWidget(self.coach_face)
-        words = QVBoxLayout()
+        self.coach_bubble = QFrame()
+        self.coach_bubble.setObjectName('MakerBubble')
+        words = QVBoxLayout(self.coach_bubble)
+        words.setContentsMargins(14, 8, 14, 8)
         words.setSpacing(1)
         self.coach_title = text('', 'MakerEyebrow', False)
         words.addWidget(self.coach_title)
-        self.spark_guide = text('', 'MakerBody2')
+        self.coach_head = text('', 'MakerStep')
+        words.addWidget(self.coach_head)
+        self.spark_guide = text('', 'MakerSay')
         words.addWidget(self.spark_guide)
-        row.addLayout(words, 1)
+        self.spark_note = text('', 'MakerNote')
+        self.spark_note.hide()
+        words.addWidget(self.spark_note)
+        row.addWidget(self.coach_bubble, 1)
+        side = QVBoxLayout()
+        side.setSpacing(4)
+        top = QHBoxLayout()
+        top.setSpacing(4)
+        self.coach_do = compact(button('Do it for me', self.guide_do))
+        top.addWidget(self.coach_do)
+        self.coach_action = compact(button('', self.coach_acted))
+        self.coach_action.setObjectName('MakerPrimary')
+        top.addWidget(self.coach_action)
+        side.addLayout(top)
+        small = QHBoxLayout()
+        small.setSpacing(0)
+        small.addStretch(1)
         self.coach_hint = compact(button('Hint', self.coach_hint_clicked))
         self.coach_hint.setObjectName('MakerQuiet')
-        row.addWidget(self.coach_hint)
+        small.addWidget(self.coach_hint)
         self.coach_steps = compact(button('All steps', self.next_lesson))
         self.coach_steps.setObjectName('MakerQuiet')
-        row.addWidget(self.coach_steps)
+        small.addWidget(self.coach_steps)
+        self.coach_skip = compact(button('Skip', self.guide_skip))
+        self.coach_skip.setObjectName('MakerQuiet')
+        small.addWidget(self.coach_skip)
         self.coach_ask = compact(button('Ask Spark', self.toggle_ask))
         self.coach_ask.setObjectName('MakerQuiet')
-        row.addWidget(self.coach_ask)
-        self.coach_action = compact(button('', self.coach_acted), True)
-        row.addWidget(self.coach_action)
+        small.addWidget(self.coach_ask)
+        self.coach_hide = compact(button('Hide', self.toggle_guide))
+        self.coach_hide.setObjectName('MakerQuiet')
+        small.addWidget(self.coach_hide)
+        self.coach_hide.hide()   # Quiet in the mode menu does this now.
+        self.mode_menu = QMenu(self)
+        for key, label in SPARK_MODES:
+            action = self.mode_menu.addAction(label, lambda k=key: self.set_spark_mode(k))
+            action.setCheckable(True)
+            action.setData(key)
+        self.coach_mode = QToolButton()
+        self.coach_mode.setObjectName('MakerBar')
+        self.coach_mode.setAccessibleName('How much Spark helps')
+        self.coach_mode.setMenu(self.mode_menu)
+        self.coach_mode.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.coach_mode.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
+        small.insertWidget(0, self.coach_mode)
+        side.addLayout(small)
+        row.addLayout(side)
         return self.coach
 
     # ---- messages ----
     def tell(self, message, error=False):
-        self.status.say(message, error)
+        """Every message goes to Spark. Nothing floats over the work."""
+        self.status.setText(message)
+        self.spark_message = (message, error)
+        self.message_timer.start(7000 if error else 4500)
+        self.show_message()
+
+    def show_message(self):
+        if not hasattr(self, 'spark_note'):
+            return
+        message = self.spark_message
+        self.spark_note.setVisible(message is not None)
+        if message is not None:
+            self.spark_note.setText(message[0])
+            self.spark_note.setProperty('state', 'error' if message[1] else 'info')
+            self.spark_note.style().unpolish(self.spark_note)
+            self.spark_note.style().polish(self.spark_note)
+            if message[1]:
+                self.set_face('oops')
+
+    def clear_message(self):
+        self.spark_message = None
+        self.update_guide()
+
+    @staticmethod
+    def settings():
+        from PyQt6.QtCore import QSettings
+        import os
+        path = os.environ.get('SPARKY_SETTINGS_FILE')
+        return QSettings(path, QSettings.Format.IniFormat) if path else QSettings('Sparky', 'Sparky')
+
+    # ---- Spark's three modes ----
+    def set_spark_mode(self, mode):
+        self.spark_mode = mode
+        self.guide_hidden = mode == 'quiet'
+        self.settings().setValue('maker/sparkMode', mode)
+        self.update_guide()
+
+    def check_stuck(self):
+        """In Hints only, a step that has not moved for a minute brings Spark back with one hint."""
+        if self.spark_mode == 'hints' and self.step_since[0] is not None and _now() - self.step_since[1] >= 60:
+            self.update_guide()
 
     def guard(self, function):
         try:
@@ -287,6 +425,9 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
 
     def go(self, name):
         self.pages.setCurrentIndex(PAGES.index(ALIASES.get(name, name)))
+        self.path.setVisible(ALIASES.get(name, name) != 'Start')
+        if name == 'Test' and kind_of(self.project.data) == 'rover':
+            self.test_tabs.setCurrentIndex(1)
 
     def current_page(self):
         return PAGES[self.pages.currentIndex()]
@@ -296,11 +437,16 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
         if not self._refreshing:
             self.keep_code()
         self.path.select(name.lower())
+        self.path.setVisible(name != 'Start')   # Home asks what to make; the path belongs to a project.
         tool, _glyph = self.bar_tools['learn']
         if name == 'Move' and self.geometry:
             self.select_joint(self.joints.currentRow())
         if name == 'Make':
             self.refresh_make()
+        if name == 'Code':
+            self.show_code_board(self.last_circuit)
+        elif name != 'Wire':
+            self.stop_code()
         self.update_guide()
 
     def show_me(self, focus):
@@ -324,6 +470,22 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
                 return course, index
         return course, None
 
+    def guide_session(self):
+        bounds = {m.solid_id: m.bounds() for m in self.geometry.visible_meshes()} if self.geometry else {}
+        return Session(self.current_page(), self.made, self.ran_code, self.simulation, self.rover_result, bounds, self.guide_skipped)
+
+    def set_face(self, pose, mood='happy'):
+        picture = art(f'spark-{pose}.png')
+        size = round((84 if not self.guide_hidden else 40) * min(self.scale, 1.2))
+        self.coach_face.setFixedSize(size, size)
+        if picture.isNull():
+            self.coach_face.setPixmap(mascot.pixmap(size // 2 - 8, mood))
+            return
+        ratio = self.devicePixelRatioF()
+        scaled = picture.scaled(round(size * ratio), round(size * ratio), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)
+        scaled.setDevicePixelRatio(ratio)
+        self.coach_face.setPixmap(scaled)
+
     def update_guide(self, *_args):
         if not hasattr(self, 'test_summary'):
             return
@@ -333,45 +495,189 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
         self.path.set_statuses(statuses)
         course, index = self.active_step()
         page = self.current_page()
-        mood = 'thinking'
         self.coach_hint.setVisible(False)
         self.coach_steps.setVisible(course is not None)
+        self.coach_do.setVisible(False)
+        self.coach_do.setText('Do it for me')
+        self.coach_skip.setVisible(False)
+        self.coach_head.setVisible(not self.guide_hidden)
+        label = dict(SPARK_MODES)[self.spark_mode]
+        self.coach_mode.setText(label + '  ▾')
+        for action in self.mode_menu.actions():
+            action.setChecked(action.data() == self.spark_mode)
         self.coach_task = None
+        self.coach_hide.setText('Show Spark' if self.guide_hidden else 'Hide')
+        self.spotlight_target = None
         if course is not None and index is not None:
             step = course['steps'][index]
             self.coach_title.setText(f'{course["title"].upper()} · STEP {index + 1} OF {len(course["steps"])} · {index}/{len(course["steps"])} DONE')
+            self.coach_head.setText(step['title'])
             self.spark_guide.setText(f'Spark · {index}/{len(course["steps"])} complete · Next: {step["title"]}. {step["instruction"]}')
             self.coach_hint.setVisible(True)
             wanted = ALIASES.get(step['workspace'], step['workspace'])
             self.coach_task = ('check', course, index) if wanted == page else ('go', wanted)
             self.coach_action.setText('Check my work' if wanted == page else f'Go to {wanted}')
+            self.coach_action.setVisible(True)
+            pose = 'point'
         else:
-            advice = next_step(d, self.simulation, self.rover_result, self.made, circuit)
-            finished = all(s['state'] == 'done' for s in statuses if s['onPath'])
-            problem = any(s['state'] == 'problem' for s in statuses if s['onPath'])
-            mood = 'wow' if finished else 'oops' if problem else 'thinking'
-            if course is not None:
-                self.coach_title.setText(f'{course["title"].upper()} · ALL STEPS DONE')
-            else:
-                self.coach_title.setText('ALL DONE' if finished else 'NEXT STEP')
-            self.spark_guide.setText(advice['text'])
-            here = self.stage_page(advice['stage']) == page
-            self.coach_task = ('show', advice)
-            self.coach_action.setText('Show me' if here else advice['action'])
-            self.coach_action.setVisible(not (finished and advice['focus'] is None))
+            pose = self.show_guide_step(d, statuses, circuit, course, page)
         if self.coach_note:
             self.spark_guide.setText(self.coach_note + '  ' + self.spark_guide.text())
             self.coach_note = ''
-            mood = 'happy'
-        self.coach_face.setPixmap(mascot.pixmap(30, mood))
-        self.coach_action.setVisible(self.coach_task is not None and self.coach_action.isVisibleTo(self.coach) or self.coach_task is not None)
+            pose = 'cheer'
+        pose = self.first_run(page, course, pose)
+        pose = self.hints_only(statuses, pose)
+        self.set_face(pose)
+        self.show_message()
+        self.follow_target()
+
+    def first_run(self, page, course, pose):
+        """The very first time: a light that blinks in five minutes, or look around on your own."""
+        task = self.coach_task
+        if self.first_run_seen or page != 'Start' or course is not None or not (task and task[0] == 'step' and task[1]['id'] == 'kind'):
+            return pose
+        self.coach_title.setText('HI, I AM SPARK')
+        self.coach_head.setText('Want to make a light blink?')
+        self.spark_guide.setText('It takes 5 minutes, and I will show you every step.')
+        self.coach_task = ('first-run',)
+        self.coach_do.setText('I will look around')
+        self.coach_do.setVisible(True)
+        self.coach_action.setText("Let's go")
+        self.coach_action.setVisible(True)
+        self.coach_skip.setVisible(False)
+        self.spotlight_target = None
+        return 'wave'
+
+    def finish_first_run(self):
+        self.first_run_seen = True
+        self.settings().setValue('maker/firstRunSeen', 'true')
+
+    def hints_only(self, statuses, pose):
+        """Hints only: quiet while things go well, back with one hint on a problem or after a minute stuck."""
+        task = self.coach_task
+        step = task[1]['id'] if task and task[0] == 'step' else None
+        if step != self.step_since[0]:
+            self.step_since = (step, _now())
+        if self.spark_mode != 'hints' or step is None:
+            return pose
+        trouble = any(s['state'] == 'problem' for s in statuses if s['onPath'])
+        if trouble or _now() - self.step_since[1] >= 60:
+            return pose
+        self.coach_title.setText('HINTS ONLY')
+        self.coach_head.setText('All good so far.')
+        self.spark_guide.setText('I will speak up if something goes wrong, or if you get stuck.')
+        for widget in (self.coach_do, self.coach_action, self.coach_skip):
+            widget.setVisible(False)
+        self.spotlight_target = None
+        return 'think'
+
+    def show_guide_step(self, d, statuses, circuit, course, page):
+        at = guide_current(d, self.guide_session())
+        if at is None and (d['extensions'].get('plan') or {}).get('firstLight'):
+            # The first win: two doors, make it real or go and pick something new.
+            self.guide_index = None
+            self.coach_title.setText('YOU DID IT')
+            self.coach_head.setText('Your light blinks!')
+            self.spark_guide.setText('Make it real with a real board, or go back Home and pick what to make next.')
+            self.coach_task = ('doors',)
+            self.coach_do.setText('Back to Home')
+            self.coach_do.setVisible(True)
+            self.coach_action.setText('Make it real')
+            self.coach_action.setVisible(True)
+            return 'cheer'
+        if at is None:
+            self.guide_index = None
+            finished = all(s['state'] == 'done' for s in statuses if s['onPath'])
+            advice = next_step(d, self.simulation, self.rover_result, self.made, circuit)
+            self.coach_title.setText('ALL DONE' if finished else 'NEXT STEP')
+            self.coach_head.setText('You did it!' if finished else 'Keep going')
+            self.spark_guide.setText(advice['text'])
+            self.coach_task = ('show', advice)
+            self.coach_action.setText('Show me' if self.stage_page(advice['stage']) == page else advice['action'])
+            self.coach_action.setVisible(not (finished and advice['focus'] is None))
+            return 'cheer' if finished else 'think'
+        index, step, total = at
+        cheering = self.guide_index is not None and index > self.guide_index and not self.guide_jump
+        self.guide_jump = False
+        self.guide_index = index
+        self.coach_title.setText(f'STEP {index + 1} OF {total} · {GO[step["stage"]].upper()}' if total > 1 else "LET'S START")
+        self.coach_head.setText(('Nice! ' if cheering else '') + step['title'])
+        self.spark_guide.setText(step['say'])
+        wanted = GO[step['stage']]
+        self.coach_task = ('step', step)
+        here = wanted == page or step['id'].startswith('go-')
+        self.coach_do.setVisible((step['do'] is not None or (here and step['target'] in PRESS)) and not self.guide_hidden)
+        self.coach_skip.setVisible(index > 0 and not self.guide_hidden)
+        self.coach_skip.setText('Finish' if index == total - 1 else 'Skip')
+        self.coach_action.setVisible(not here or step['id'].startswith('go-'))
+        self.coach_action.setText('Take me there')
+        if here and not self.guide_hidden:
+            self.spotlight_target = step['target']
+        problem = any(s['state'] == 'problem' for s in statuses if s['onPath'])
+        return 'cheer' if cheering else 'oops' if problem else 'wave' if index == 0 else 'point'
+
+    def follow_target(self):
+        target = self.focus_targets.get(self.spotlight_target)
+        if target is None:
+            self.spotlight.stop_following()
+            return
+        parent = target.parentWidget()
+        while parent is not None:
+            if isinstance(parent, QScrollArea):
+                parent.ensureWidgetVisible(target, 8, 30)
+                break
+            parent = parent.parentWidget()
+        self.spotlight.follow(target, self.colors['accent'], self.project.data['appearance'].get('reducedMotion', False))
+
+    def guide_do(self):
+        task = self.coach_task
+        if task and task[0] == 'first-run':
+            self.finish_first_run()
+            self.update_guide()
+            return
+        if task and task[0] == 'doors':
+            self.go('Start')
+            return
+        if not task or task[0] != 'step':
+            return
+        if task[1]['do'] is None:
+            if task[1]['target'] in PRESS:
+                self.focus_targets[task[1]['target']].click()
+            return
+
+        def run_step():
+            self.cancel_command()
+            task[1]['do'](self.project)
+            self.simulation = None
+            self.refresh(fit=True)
+            self.circuit_canvas.fit_view()
+        self.guard(run_step)
+
+    def guide_skip(self):
+        task = self.coach_task
+        if task and task[0] == 'step':
+            self.guide_skipped.add(task[1]['id'])
+            self.guide_jump = True
+            self.update_guide()
+
+    def toggle_guide(self):
+        self.set_spark_mode('guide' if self.guide_hidden else 'quiet')
 
     def coach_acted(self):
         task = self.coach_task
         if task is None:
             return
+        if task[0] == 'first-run':
+            self.finish_first_run()
+            self.build_with_spark('gadget', 'First light', first_light=True)
+            return
+        if task[0] == 'doors':
+            self.go('Make')
+            return
         if task[0] == 'go':
             self.go(task[1])
+        elif task[0] == 'step':
+            self.go(GO[task[1]['stage']])
         elif task[0] == 'check':
             _kind, course, index = task
             self.course_picker.setCurrentIndex(self.course_picker.findData(course['id']))
@@ -448,37 +754,48 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
             self.cloud_panel.set_colors(p, scale)
             self.path.set_colors(p, scale)
             for tool, glyph in self.bar_tools.values():
-                tool.setIcon(icon(glyph, p['muted'], 18))
+                if glyph:
+                    tool.setIcon(icon(glyph, p['muted'], 18))
             for tool in self.tinted_tools:
                 tool.setIcon(icon(tool.icon_name, p['text'], 22, disabled=p['faint']))
             self.ribbon.scale = scale
             self.ribbon.fit()
             self.history_delegate.colors, self.history_delegate.scale = p, scale
+            for card_ in [*self.part_tiles.values(), *self.course_cards]:
+                card_.colors, card_.scale = p, scale
+                card_.setFixedHeight(round(84 * scale))
+            for tile in self.kind_tiles:
+                tile.colors, tile.scale = p, scale
+                tile.setFixedHeight(round(246 * scale))
             self.report_delegate.colors, self.report_delegate.scale = p, scale
             self.code_editor.set_colors(p, scale)
             self.sketcher.set_colors(p)
             self.circuit_canvas.colors = p
+            self.code_board.colors = p
             self.animation_timeline.colors, self.animation_timeline.scale = p, scale
-            for view in (self.viewport, self.robot_view, self.animation_view):
+            for view in (self.viewport, self.machine_view, self.animation_view):
                 view.set_colors(p)
         dark = design.is_dark(p)
         self.theme_toggle.setIcon(icon('sun' if dark else 'moon', p['muted'], 18))
         self.theme_toggle.setToolTip('Light mode' if dark else 'Dark mode')
         self.theme_toggle.setText('')
         motion = d['appearance'].get('reducedMotion', False)
-        for view in (self.viewport, self.robot_view, self.animation_view):
+        for view in (self.viewport, self.machine_view, self.animation_view):
             view.reduced_motion = motion
 
     def show_save_state(self):
         project = self.project
-        self.setWindowTitle(project.data['name'] + (' *' if project.dirty else '') + ' — Sparky Maker')
-        self.save_state.setText('Unsaved changes' if project.dirty else 'Saved' if project.path else 'Not saved yet')
+        self.setWindowTitle(project.data['name'] + ' — Sparky Maker')
+        self.save_state.setText(('Saving…' if project.dirty else '✓ Saved') if project.path else 'Saving…' if project.dirty else 'Saves as you go')
 
     def refresh(self, fit=False):
         self._refreshing = True
         old_part = self.parts.currentRow()
         d = self.project.data
-        self.project_name.setText(d['name'])
+        if self.project_name.text() != d['name']:
+            self.project_name.setText(d['name'])
+            self.project_name.setCursorPosition(0)
+        self.project_name.setFixedWidth(min(280, max(120, self.project_name.fontMetrics().horizontalAdvance(d['name']) + 34)))
         self.show_save_state()
         self.apply_theme(d)
         self.theme_picker.setCurrentIndex(self.theme_picker.findData(d['appearance']['theme']))
@@ -503,11 +820,11 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
             meshes = self.geometry.visible_meshes()
             self.viewport.set_meshes(meshes, fit)
             self.project_preview.set_meshes(meshes, True)
-            self.robot_view.set_meshes(meshes, fit)
+            self.machine_view.set_meshes(meshes, fit)
             self.animation_view.set_meshes(meshes, fit)
         except ValueError as exc:
             self.geometry = None
-            for view in (self.project_preview, self.viewport, self.robot_view, self.animation_view):
+            for view in (self.project_preview, self.viewport, self.machine_view, self.animation_view):
                 view.set_meshes([])
             self.tell(str(exc), True)
         self.parts.setCurrentRow(min(max(0, old_part), self.parts.count() - 1))
@@ -534,6 +851,10 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
         return pixmap(glyph, self.colors['muted'], 20)
 
     def reset_session(self):
+        self.ran_code = False
+        self.guide_skipped = set()
+        self.guide_index = None
+        self.guide_jump = True
         self.simulation = None
         self.rover_result = None
         self.exported = False
@@ -567,9 +888,19 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
         if self.project_name.text() != self.project.data['name']:
             self.change(lambda d: d.update(name=self.project_name.text()))
 
+    def start_fresh(self, project):
+        """A new project or example opens in the look the maker chose last (not always Daylight),
+        with nothing to undo: Undo must not take an example apart or flip its colours."""
+        key = self.settings().value('maker/theme')
+        if key in design.THEMES and project.data['appearance'].get('theme') != key:
+            look = {k: v for k, v in project.data['appearance'].items() if k != 'customColors'}
+            project.data['appearance'] = dict(look, theme=key, accent=design.theme(key)['accent'])
+        project.fresh_start()
+        return project
+
     def confirm_replace(self):
         self.keep_code()
-        if not self.project.dirty:
+        if not self.project.dirty or self.autosave_project(quiet=False):
             return True
         answer = QMessageBox.question(self, 'Save your maker project?', 'Save your changes before opening another project?',
                                       QMessageBox.StandardButton.Save | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel)
@@ -582,7 +913,7 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
     def new(self):
         if not self.confirm_replace():
             return
-        self.project = MakerProject()
+        self.project = self.start_fresh(MakerProject())
         self.reset_session()
         self.refresh(True)
         self.go('Plan')
@@ -590,19 +921,34 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
     def load_barrier(self):
         if not self.confirm_replace():
             return
-        self.project = smart_barrier()
-        self.project.change(lambda d: d['courses'].update(active='barrier'))
-        self.project.saved_revision = self.project.data['revision']
+        self.project = self.start_fresh(smart_barrier())   # Only looking: nothing to save until you change it.
         self.reset_session()
         self.refresh(True)
         self.fill_course()
         self.go('Design')
-        self.tell('The complete starter is ready. Spark will walk you through it, then change it however you like.')
+        self.tell('This is a finished barrier. Change anything you like.')
+
+    def build_with_spark(self, kind, name, first_light=False):
+        """A fresh project with Spark beside you from the first part to the last."""
+        if not self.confirm_replace():
+            return
+        self.project = MakerProject(new_project(name))
+        goals = [{'id': identifier(), 'text': goal, 'done': False} for goal in KINDS[kind]['goals']]
+        plan = {'kind': kind, 'goal': '', 'goals': goals}
+        if first_light:
+            plan = {'kind': kind, 'goal': 'Make a light blink.', 'goals': [{'id': identifier(), 'text': 'It blinks', 'done': False}],
+                    'firstLight': True}
+        self.project.change(lambda d: d['extensions'].update(plan=plan))
+        self.start_fresh(self.project)
+        self.reset_session()
+        self.refresh(True)
+        self.fill_course()
+        self.go('Wire' if first_light else 'Plan')
 
     def load_rover(self):
         if not self.confirm_replace():
             return
-        self.project = obstacle_rover()
+        self.project = self.start_fresh(obstacle_rover())   # Only looking: nothing to save until you change it.
         self.reset_session()
         self.refresh(True)
         self.fill_course()
@@ -629,18 +975,56 @@ class MakerWindow(HomePage, PlanPage, DesignPage, WirePage, CodePage, MovePage, 
             self.tell('Opened ' + candidate.data['name'])
         self.guard(load)
 
-    def save(self):
+    def autosave_path(self):
+        """A new project gets its own file in the Sparky folder the first time it changes."""
+        from .workflow import safe_filename
+        folder = user_root() / 'Maker'
+        stem = safe_filename(self.project.data['name'], 'my-project')
+        target, number = folder / (stem + '.sparkmaker'), 2
+        while target.exists():
+            target, number = folder / f'{stem}-{number}.sparkmaker', number + 1
+        return target
+
+    def autosave_project(self, quiet=True):
+        """Save by itself: there is no Save button to forget. Earlier versions are kept every ten minutes."""
         self.keep_code()
-        path = self.project.path
-        if not path:
-            path, _ = QFileDialog.getSaveFileName(self, 'Save maker project', str(user_root() / (self.project.data['name'] + '.sparkmaker')), 'Sparky maker (*.sparkmaker)')
+        if not self.project.dirty:
+            return True
+        try:
+            target = self.project.path
+            if not target:
+                target = self.autosave_path()
+                if target.parent.is_symlink() or target.parent.parent.is_symlink():
+                    raise ProjectError('The Sparky folder must not be a shortcut to somewhere else.')
+                target.parent.mkdir(parents=True, exist_ok=True)
+            keep = _now() - self._last_snapshot >= 600
+            self.project.save(target, snapshot=keep)
+            if keep:
+                self._last_snapshot = _now()
+            self.remember_recent(target)
+            self.show_save_state()
+            return True
+        except (ValueError, OSError) as exc:
+            if not quiet:
+                self.tell('Could not save: ' + str(exc), True)
+            self.save_state.setText('Not saved: ' + str(exc)[:60])
+            return False
+
+    def save_now(self):
+        if self.autosave_project(quiet=False):
+            self.tell('Saved.')
+
+    def save(self):
+        """Save a copy somewhere you choose. Sparky carries on in the copy."""
+        self.keep_code()
+        path, _ = QFileDialog.getSaveFileName(self, 'Save maker project', str(user_root() / (self.project.data['name'] + '.sparkmaker')), 'Sparky maker (*.sparkmaker)')
         if not path:
             return False
         try:
             self.project.save(path)
             self.remember_recent(path)
             self.refresh()
-            self.tell('Saved. Earlier versions stay in the history folder beside it.')
+            self.tell('Saved a copy. Sparky keeps saving there now.')
             return True
         except (ValueError, OSError) as exc:
             self.tell(str(exc), True)

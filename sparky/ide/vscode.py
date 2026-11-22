@@ -22,6 +22,8 @@ from ..paths import USER_DIR
 VSCODE_DIR = USER_DIR / "vscode-extensions"
 OPEN_VSX = "https://open-vsx.org/api/-/search"
 MAX_FILE = 5 * 1024 * 1024
+MAX_TOTAL = 20 * 1024 * 1024    # all theme and snippet files of one extension together
+MAX_FILES = 200
 USER_AGENT = "Sparky-IDE/2.0 (+https://sparky-code.web.app)"
 
 
@@ -148,11 +150,16 @@ def install_vsix(vsix_path):
         target.mkdir(parents=True)
         wanted = {_member(x["path"]) for x in themes + snippets}
         names = set(archive.namelist())
+        budget = {"files": 0, "bytes": 0}   # Codex Security scan 2026-11-21: cap the whole install, not only each file.
 
         def copy(member):
             info = archive.getinfo(member)
             if info.file_size > MAX_FILE:
                 raise ExtensionError(f"{member} is too big to be a theme or snippet file.")
+            budget["files"] += 1
+            budget["bytes"] += info.file_size
+            if budget["files"] > MAX_FILES or budget["bytes"] > MAX_TOTAL:
+                raise ExtensionError("That .vsix has too many or too big theme and snippet files.")
             dest = _inside(target, member[len("extension/"):])
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(archive.read(member))
@@ -164,17 +171,21 @@ def install_vsix(vsix_path):
                 if inc.startswith("extension/") and inc in names:
                     copy(inc)
 
-        for member in wanted:
-            if member in names:
-                copy(member)
-                # themes may "include" a base theme file next to them
-                try:
-                    data = parse_jsonc(archive.read(member).decode("utf-8-sig"))
-                except (ValueError, UnicodeDecodeError):
-                    data = {}
-                if isinstance(data, dict):
-                    copy_next_to(member, data.get("include"))
-                    copy_next_to(member, data.get("tokenColors"))
+        try:
+            for member in wanted:
+                if member in names:
+                    copy(member)
+                    # themes may "include" a base theme file next to them
+                    try:
+                        data = parse_jsonc(archive.read(member).decode("utf-8-sig"))
+                    except (ValueError, UnicodeDecodeError):
+                        data = {}
+                    if isinstance(data, dict):
+                        copy_next_to(member, data.get("include"))
+                        copy_next_to(member, data.get("tokenColors"))
+        except Exception:
+            shutil.rmtree(target, ignore_errors=True)     # leave no half-installed extension behind
+            raise
 
     summary = {
         "id": ext_id,

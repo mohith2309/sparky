@@ -1,20 +1,23 @@
 """Test: one run proves the wiring, the code and the machine, and shows the evidence."""
 from copy import deepcopy
+import math
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QHBoxLayout, QListWidget, QListWidgetItem, QPlainTextEdit, QSlider, QTabWidget, QVBoxLayout
+from PyQt6.QtGui import QColor
+from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QListWidget, QListWidgetItem, QPlainTextEdit, QSlider, QStackedWidget, QTabWidget, QVBoxLayout
 
 from ..code import run
 from ..circuits import simulate
-from ..courses import ROVER_ARENA
+from ..courses import ARENAS, ROVER_ARENA
 from ..project import ProjectError
 from ..robotics import RobotSimulation
 from ..rover import LIMITS as ROVER_LIMITS, checks as rover_checks, collides, resolve as rover_resolve, simulate_rover
+from ..rover3d import arena_meshes, beam, body_centre, placed, start_ring, trail
 from ..rover_view import RoverArena
-from ..ui import compact, text
 from ..viewport import OrbitViewport
 from ..widgets import ReportDelegate
 from ..workflow import test_report
+from ..ui import compact, text
 from .common import art, button, section, side_panel, side_split, wrap
 
 
@@ -38,15 +41,17 @@ class TestPage:
         side.addWidget(self.report, 1)
         side.addWidget(section('CHECKS'))
         side.addWidget(text('Add checks for the hinge chosen on the Move page.', 'MakerCaption'))
-        side.addWidget(button('Add range and target checks', self.add_robot_checks))
+        check_button = button('Add range and target checks', self.add_robot_checks)
+        self.focus_targets['test-checks'] = check_button
+        side.addWidget(check_button)
 
         right = QVBoxLayout()
         right.setContentsMargins(0, 0, 0, 0)
         right.setSpacing(0)
-        self.robot_view = OrbitViewport()
-        self.robot_view.empty_image = art('empty-test.png')
-        self.robot_view.empty_text = 'Add parts and a hinge to test a machine'
-        right.addWidget(self.robot_view, 1)
+        self.machine_view = OrbitViewport()
+        self.machine_view.empty_image = art('empty-test.png')
+        self.machine_view.empty_text = 'Add parts and a hinge to test a machine'
+        right.addWidget(self.machine_view, 1)
         row = QHBoxLayout()
         row.setContentsMargins(12, 6, 12, 2)
         for label, action in [('Run / pause', self.toggle_simulation), ('Step', self.tick), ('Reset', self.reset_simulation), ('Run checks', self.run_robot_checks)]:
@@ -65,6 +70,9 @@ class TestPage:
         right.addWidget(self._padded(self.robot_feedback))
         self.test_tabs = QTabWidget()
         self.test_tabs.setDocumentMode(True)
+        self.test_tabs.tabBar().setDrawBase(False)
+        self.test_tabs.tabBar().setElideMode(Qt.TextElideMode.ElideNone)
+        self.test_tabs.tabBar().setExpanding(False)
         self.test_tabs.addTab(wrap(right), 'Machine')
         self.test_tabs.addTab(self.rover_tab(), 'Rover arena')
         return side_split(side_panel(side), self.test_tabs, [300, 800])
@@ -82,29 +90,107 @@ class TestPage:
         layout.setSpacing(0)
         self.arena = RoverArena()
         self.arena.edited.connect(self.edit_rover_settings)
-        layout.addWidget(self.arena, 1)
+        self.rover_view = OrbitViewport()
+        self.rover_view.empty_text = 'Set up an arena to start driving'
+        self.rover_view.azimuth, self.rover_view.elevation = -28, 34
+        self.rover_view.selected.connect(self.pick_obstacle)
+        self.rover_views = QStackedWidget()
+        self.rover_views.addWidget(self.rover_view)
+        self.rover_views.addWidget(self.arena)
+        layout.addWidget(self.rover_views, 1)
         row = QHBoxLayout()
         row.setContentsMargins(12, 6, 12, 2)
         self.rover_setup = button('Set up an arena', self.setup_rover_arena)
+        self.focus_targets['rover-setup'] = self.rover_setup
         row.addWidget(self.rover_setup)
-        self.rover_buttons = [button('Run rover', self.run_rover), button('Play', self.play_rover),
-                              button('Add obstacle', self.add_obstacle), button('Remove selected', self.remove_obstacle)]
+        self.arena_picker = QComboBox()
+        self.arena_picker.setAccessibleName('Which arena to drive in')
+        for key, (name, about, _arena) in ARENAS.items():
+            self.arena_picker.addItem(name, key)
+            self.arena_picker.setItemData(self.arena_picker.count() - 1, about, Qt.ItemDataRole.ToolTipRole)
+        self.arena_picker.activated.connect(lambda index: self.choose_arena(self.arena_picker.itemData(index)))
+        row.addWidget(self.arena_picker)
+        drive = compact(button('Drive', self.drive_rover), True)
+        self.rover_buttons = [drive, button('Play again', self.play_rover), button('Add obstacle', self.add_obstacle), button('Remove selected', self.remove_obstacle)]
         for widget in self.rover_buttons:
             row.addWidget(widget)
         row.addStretch()
+        self.rover_chase_button = button('Chase camera', self.toggle_chase, 'MakerQuiet')
+        row.addWidget(self.rover_chase_button)
+        self.rover_map_button = button('Edit the map', self.toggle_rover_map, 'MakerQuiet')
+        row.addWidget(self.rover_map_button)
         layout.addLayout(row)
         self.rover_timeline = QSlider(Qt.Orientation.Horizontal)
         self.rover_timeline.setRange(0, 0)
         self.rover_timeline.setAccessibleName('Replay the recorded rover run')
-        self.rover_timeline.valueChanged.connect(self.arena.set_frame)
+        self.rover_timeline.valueChanged.connect(self.show_rover_frame)
         layout.addWidget(self._padded(self.rover_timeline))
         self.rover_feedback = QPlainTextEdit()
         self.rover_feedback.setObjectName('MakerLog')
         self.rover_feedback.setReadOnly(True)
-        self.rover_feedback.setMaximumHeight(92)
+        self.rover_feedback.setMaximumHeight(64)
         self.rover_feedback.setAccessibleName('Rover results')
         layout.addWidget(self._padded(self.rover_feedback))
+        self.rover_chase = False
         return wrap(layout)
+
+    def pick_obstacle(self, part):
+        self.arena.selected = int(part[6:]) if part.startswith('block-') else -1
+        self.arena.update()
+        if not part.startswith('block-'):
+            self.rover_view.selected_id = ''
+            self.rover_view.update()
+
+    def toggle_rover_map(self):
+        showing = self.rover_views.currentIndex() == 0
+        self.rover_views.setCurrentIndex(1 if showing else 0)
+        self.rover_map_button.setText('Back to 3D' if showing else 'Edit the map')
+
+    def toggle_chase(self):
+        self.rover_chase = not self.rover_chase
+        self.rover_chase_button.setText('Whole arena' if self.rover_chase else 'Chase camera')
+        if not self.rover_chase:
+            self.rover_view.azimuth, self.rover_view.elevation = -28, 34
+            self.rover_view.fit()
+        self.show_rover_frame(self.rover_timeline.value())
+
+    def rover_scene(self):
+        """Rebuild the arena and your rover's parts after an edit."""
+        settings = self.rover_settings()
+        self.rover_static, self.rover_body = [], []
+        if settings is None:
+            self.rover_view.floor = None
+            self.rover_view.set_meshes([])
+            return
+        arena = settings['arena']
+        self.rover_view.floor = (0, 0, arena['width'], arena['height'], 100)
+        self.rover_static = arena_meshes(settings, QColor(self.colors['bg']).lightness() < 128)
+        self.rover_body = self.geometry.visible_meshes() if self.geometry else []
+        self.rover_centre = body_centre(self.rover_body) if self.rover_body else (0, 0)
+        self.show_rover_frame(self.rover_timeline.value(), True)
+
+    def show_rover_frame(self, index, fit=False):
+        self.arena.set_frame(index)
+        if not getattr(self, 'rover_static', None):
+            return
+        settings = self.rover_settings()
+        result = self.rover_result
+        if result and 0 <= index < len(result['frames']):
+            frame = result['frames'][index]
+            self.rover_view.overlay_lines = start_ring(settings) + trail(result['frames'], index) + beam(frame)
+        else:
+            start = settings['start']
+            frame = {'x': start['x'], 'y': start['y'], 'heading': start['heading']}
+            self.rover_view.overlay_lines = start_ring(settings)
+        moved = placed(self.rover_body, self.rover_centre, frame['x'], frame['y'], frame['heading']) if self.rover_body else []
+        view = self.rover_view
+        view.set_meshes(self.rover_static + moved, fit)
+        if self.rover_chase:
+            h = math.radians(frame['heading'])
+            view.center = [frame['x'], frame['y'], 40]
+            view.radius, view.zoom, view.elevation = 620, 1, 24
+            view.azimuth = math.degrees(math.atan2(-math.cos(h), -math.sin(h)))
+            view.update()
 
     # ---- the report ----
     def refresh_report(self):
@@ -142,7 +228,7 @@ class TestPage:
         has_machine = bool(d['robot']['joints']) and any(not t.get('kind', '').startswith('rover_') for t in d['robot']['tests'])
         if has_rover:
             self.test_tabs.setCurrentIndex(1)
-            self.run_rover()
+            self.drive_rover()
         if has_machine:
             self.test_tabs.setCurrentIndex(0)
             self.reset_simulation()
@@ -188,7 +274,7 @@ class TestPage:
                 self.show_circuit_result(circuit)
                 raise ProjectError('Circuit errors stopped the simulation.')
             frame = simulation.step(.02, circuit)
-            self.robot_view.set_meshes(frame.meshes)
+            self.machine_view.set_meshes(frame.meshes)
             self.robot_feedback.setPlainText(f'{frame.mode}\nTime {frame.time:.2f}s · contacts {frame.contacts}\n' + '\n'.join(f'{joint["name"]}: {frame.joints.get(joint["id"], 0):.1f}°' for joint in self.project.data['robot']['joints']))
             self.timeline.blockSignals(True)
             self.timeline.setRange(0, len(simulation.history) - 1)
@@ -209,13 +295,13 @@ class TestPage:
         self.timer.stop()
         if self.simulation:
             self.simulation.reset()
-        self.robot_view.set_meshes(self.geometry.visible_meshes() if self.geometry else [], fit=True)
+        self.machine_view.set_meshes(self.geometry.visible_meshes() if self.geometry else [], fit=True)
         self.timeline.setRange(0, 0)
 
     def replay(self, index):
         if self.simulation and not self.timer.isActive() and index < len(self.simulation.history):
             frame = self.simulation.history[index]
-            self.robot_view.set_meshes(frame.meshes)
+            self.machine_view.set_meshes(frame.meshes)
             self.tell(f'Replay: {frame.time:.2f} seconds.')
 
     def run_robot_checks(self):
@@ -230,6 +316,18 @@ class TestPage:
     def rover_settings(self):
         rover = self.project.data['extensions'].get('rover')
         return rover_resolve(rover) if rover is not None else None
+
+    def choose_arena(self, key):
+        """Swap in a ready-made arena. Your car, its wiring and its code stay as they are."""
+        name, about, arena = ARENAS[key]
+
+        def edit(d):
+            rover = d['extensions'].setdefault('rover', deepcopy(ROVER_ARENA))
+            for field in ('arena', 'start', 'obstacles'):
+                rover[field] = deepcopy(arena[field])
+        self.rover_result = None
+        self.change(edit, fit=True)
+        self.tell(f'{name}: {about} Press Drive.')
 
     def setup_rover_arena(self):
         self.change(lambda d: d['extensions'].update(rover=deepcopy(ROVER_ARENA)))
@@ -267,10 +365,11 @@ class TestPage:
     def remove_obstacle(self):
         settings = self.rover_settings()
         if not settings or not 0 <= self.arena.selected < len(settings['obstacles']):
-            self.tell('Click an obstacle in the arena to select it first.')
+            self.tell('Click a block in the arena to select it first.')
             return
         obstacles = settings['obstacles'][:self.arena.selected] + settings['obstacles'][self.arena.selected + 1:]
         self.arena.selected = -1
+        self.rover_view.selected_id = ''
         self.edit_rover_settings(dict(settings, obstacles=obstacles))
 
     def run_rover(self):
@@ -284,11 +383,17 @@ class TestPage:
             self.rover_timeline.setRange(0, len(result['frames']) - 1)
             self.rover_timeline.setValue(len(result['frames']) - 1)
             self.rover_timeline.blockSignals(False)
+            self.show_rover_frame(self.rover_timeline.value())
             self.show_rover_result()
             self.refresh_report()
             self.update_guide()
             self.tell('Rover run recorded. Press Play or drag the slider to replay it.')
         self.guard(go)
+
+    def drive_rover(self):
+        self.run_rover()
+        if self.rover_result:
+            self.play_rover()
 
     def show_rover_result(self):
         result = self.rover_result
@@ -322,8 +427,14 @@ class TestPage:
         from ..rover import fingerprint as rover_fingerprint
         self.arena.palette_colors = self.colors
         rover = self.rover_settings()
+        self.rover_view.set_colors(self.colors)
         self.arena.set_settings(rover)
         self.rover_setup.setVisible(rover is None)
+        self.arena_picker.setVisible(rover is not None)
+        if rover is not None:
+            match = next((key for key, (_n, _a, arena) in ARENAS.items() if arena['obstacles'] == rover['obstacles']), None)
+            self.arena_picker.setCurrentIndex(self.arena_picker.findData(match) if match else -1)
+            self.arena_picker.setPlaceholderText('Your own arena')
         for widget in self.rover_buttons:
             widget.setEnabled(rover is not None)
         if self.rover_result and (rover is None or self.rover_result['fingerprint'] != rover_fingerprint(d)):
@@ -333,6 +444,7 @@ class TestPage:
             self.rover_timeline.setRange(0, 0)
         if self.rover_result is None:
             self.show_rover_result()
+        self.rover_scene()
         if fit and rover is not None and not d['robot']['joints']:
             self.test_tabs.setCurrentIndex(1)
         self.refresh_report()

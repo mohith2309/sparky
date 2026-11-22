@@ -306,6 +306,24 @@ big = sandbox / "bomb.vsix"
 with zipfile.ZipFile(big, "w", zipfile.ZIP_DEFLATED) as bomb:
     bomb.writestr("extension/package.json", '{"name":"a","x":"' + " " * (6 * 1024 * 1024) + '"}')
 check("a .vsix manifest that inflates past the limit is refused", big.stat().st_size < 100000 and rejected(lambda: vscode.install_vsix(big)))
+# Codex Security scan 2026-11-21: many files that are each under the limit must not add up to a full disk.
+many = sandbox / "many.vsix"
+with zipfile.ZipFile(many, "w", zipfile.ZIP_DEFLATED) as archive:
+    count = vscode.MAX_FILES + 5
+    archive.writestr("extension/package.json", json.dumps({"publisher": "flood", "name": "many", "contributes": {
+        "themes": [{"label": f"T{i}", "path": f"./themes/t{i}.json"} for i in range(count)]}}))
+    for i in range(count):
+        archive.writestr(f"extension/themes/t{i}.json", theme)
+check("a .vsix with too many theme files is refused", rejected(lambda: vscode.install_vsix(many)))
+check("a refused .vsix leaves nothing half-installed", not (vscode.VSCODE_DIR / "flood.many").exists())
+heavy_vsix = sandbox / "heavy.vsix"
+with zipfile.ZipFile(heavy_vsix, "w", zipfile.ZIP_DEFLATED) as archive:
+    archive.writestr("extension/package.json", json.dumps({"publisher": "flood", "name": "heavy", "contributes": {
+        "themes": [{"label": f"T{i}", "path": f"./themes/t{i}.json"} for i in range(6)]}}))
+    for i in range(6):
+        archive.writestr(f"extension/themes/t{i}.json", '{"x":"' + " " * (4 * 1024 * 1024) + '"}')
+check("a .vsix whose files add up past the total limit is refused", heavy_vsix.stat().st_size < 200000
+      and rejected(lambda: vscode.install_vsix(heavy_vsix)) and not (vscode.VSCODE_DIR / "flood.heavy").exists())
 from sparky.maker import geometry as maker_geometry
 from sparky.maker.project import MakerProject
 heavy = MakerProject()

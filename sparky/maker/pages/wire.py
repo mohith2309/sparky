@@ -1,24 +1,27 @@
 """Wire: a visual parts list, a live board and an inspector for the chosen part."""
 from PyQt6.QtCore import Qt, QSize
-from PyQt6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPlainTextEdit, QSlider,
-                             QStackedWidget, QToolButton, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QSlider, QVBoxLayout, QWidget
 
 from ..circuits import COMPONENTS, pins_for, simulate
 from ..courses import component
-from ..icons import PART_ICONS
 from ..project import identifier
 from ..ui import compact, text
-from ..viewport import CircuitCanvas
-from ..widgets import ToolButton
+from ..viewport import WIDTH, CircuitCanvas, free_spot, part_height
+from ..widgets import PartCard
 from .common import art, button, form_layout, number_box, section, side_panel, three_split, wrap, wrapping_list
 
-GROUPS = (('BOARDS', ('uno', 'breadboard')),
-          ('INPUTS', ('button', 'switch', 'potentiometer', 'photoresistor', 'temperature_sensor', 'distance_sensor')),
-          ('OUTPUTS', ('led', 'rgb_led', 'buzzer', 'servo', 'motor', 'motor_driver')),
-          ('BASICS', ('resistor',)))
-SHORT = {'uno': 'Uno', 'breadboard': 'Breadboard', 'button': 'Button', 'switch': 'Switch', 'potentiometer': 'Knob', 'photoresistor': 'Light',
-         'temperature_sensor': 'Temp', 'distance_sensor': 'Distance', 'led': 'LED', 'rgb_led': 'RGB LED', 'buzzer': 'Buzzer', 'servo': 'Servo',
-         'motor': 'Motor', 'motor_driver': 'Driver', 'resistor': 'Resistor'}
+GROUPS = (('THE BRAIN', ('uno', 'breadboard')),
+          ('THINGS THAT SENSE', ('button', 'switch', 'potentiometer', 'photoresistor', 'temperature_sensor', 'distance_sensor')),
+          ('THINGS THAT DO', ('led', 'rgb_led', 'buzzer', 'servo', 'motor', 'motor_driver')),
+          ('KEEPS THINGS SAFE', ('resistor',)))
+ABOUT = {'uno': 'The brain. It runs your code and powers the rest.', 'breadboard': 'Joins parts together with no solder.',
+         'button': 'Press it to let electricity through.', 'switch': 'Slide it to pick one of two paths.',
+         'potentiometer': 'A knob. Turn it to change a number.', 'photoresistor': 'Feels how bright the room is.',
+         'temperature_sensor': 'Feels how warm it is.', 'distance_sensor': 'Sees how far away things are, like a bat.',
+         'led': 'A small light. Always give it a resistor.', 'rgb_led': 'One light that mixes red, green and blue.',
+         'buzzer': 'Beeps when power reaches it.', 'servo': 'Turns an arm to an exact angle.',
+         'motor': 'Spins a wheel. It needs a driver.', 'motor_driver': 'Gives motors the power a board cannot.',
+         'resistor': 'Slows electricity down so parts stay safe.'}
 POWER, GROUND = '#df715a', '#52657b'
 SIGNALS = ('#6a9bcc', '#7b9d6f', '#b39ae6', '#e3b341', '#d97757', '#4fa3a5')
 
@@ -36,7 +39,15 @@ def wire_color(first, second, used):
 class WirePage:
     def wire_page(self):
         left = QVBoxLayout()
+        left.addWidget(text('Parts', 'MakerHeading'))
+        left.addWidget(text('Click a part to put it on the board.', 'MakerCaption'))
+        self.part_search = QLineEdit()
+        self.part_search.setPlaceholderText('Find a part')
+        self.part_search.setAccessibleName('Find a part')
+        self.part_search.textChanged.connect(self.filter_parts)
+        left.addWidget(self.part_search)
         self.part_tiles = {}
+        self.part_titles = []
         host = QWidget()
         host.setObjectName('MakerPanel')
         self.focus_targets['parts-list'] = host
@@ -44,37 +55,35 @@ class WirePage:
         stack.setContentsMargins(0, 0, 0, 0)
         stack.setSpacing(6)
         for title, kinds in GROUPS:
-            stack.addWidget(section(title, title != 'BOARDS'))
-            grid = QGridLayout()
-            grid.setSpacing(2)
-            for index, kind in enumerate(kinds):
-                tile = ToolButton(PART_ICONS[kind], SHORT[kind], f'Add {COMPONENTS[kind]["name"]}', lambda k=kind: self.add_kind(k))
-                tile.setFixedSize(66, 52)
-                self.tinted_tools.append(tile)
-                self.part_tiles[kind] = tile
-                grid.addWidget(tile, index // 3, index % 3)
-            stack.addLayout(grid)
+            label = section(title)
+            stack.addWidget(label)
+            cards = []
+            for kind in kinds:
+                card_ = PartCard(COMPONENTS[kind]['name'], ABOUT[kind], art(f'part-{kind}.png'))
+                card_.clicked.connect(lambda _checked=False, k=kind: self.add_kind(k))
+                stack.addWidget(card_)
+                self.part_tiles[kind] = card_
+                self.focus_targets['part-' + kind] = card_
+                cards.append(card_)
+            self.part_titles.append((label, cards))
         left.addWidget(host)
         left.addStretch(1)
-        # Screen readers and keyboards get the same library as a plain list.
-        self.component_kind = QComboBox()
-        self.component_kind.setAccessibleName('Part to add')
+        self.component_kind = QComboBox(self)
+        self.component_kind.hide()
         for key, value in COMPONENTS.items():
             self.component_kind.addItem(value['name'], key)
-        left.addWidget(section('ADD BY NAME'))
-        left.addWidget(self.component_kind)
-        left.addWidget(button('Add this part', self.add_component))
 
         right = QVBoxLayout()
-        right.addWidget(section('THIS CIRCUIT', False))
-        self.components = wrapping_list()
-        self.components.setAccessibleName('Components in this circuit')
-        self.components.setMaximumHeight(150)
-        self.components.currentRowChanged.connect(self.select_component)
-        right.addWidget(self.components)
-        self.component_title = section('SELECTED PART')
+        self.component_empty = text('Click a part on the board to see what it does.', 'MakerCaption')
+        right.addWidget(self.component_empty)
+        self.component_picture = QLabel()
+        self.component_picture.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        right.addWidget(self.component_picture)
+        self.component_title = text('', 'MakerTitle')
         right.addWidget(self.component_title)
-        self.component_value_label = text('Value', 'MakerCaption')
+        self.component_about = text('', 'MakerCaption')
+        right.addWidget(self.component_about)
+        self.component_value_label = text('Value', 'MakerBody2')
         right.addWidget(self.component_value_label)
         value_row = QHBoxLayout()
         self.component_slider = QSlider(Qt.Orientation.Horizontal)
@@ -90,15 +99,24 @@ class WirePage:
         self.component_pressed = QCheckBox('Button pressed')
         self.component_pressed.toggled.connect(self.component_edited)
         right.addWidget(self.component_pressed)
+        self.component_pins = text('', 'MakerMono')
+        right.addWidget(self.component_pins)
         self.component_remove = button('Remove this part', self.remove_component, 'MakerQuiet')
         right.addWidget(self.component_remove)
-        right.addWidget(section('WIRES'))
+        right.addWidget(section('ALL PARTS'))
+        self.components = wrapping_list()
+        self.components.setAccessibleName('Components in this circuit')
+        self.components.setMaximumHeight(130)
+        self.components.currentRowChanged.connect(self.select_component)
+        right.addWidget(self.components)
+        right.addWidget(section('ALL WIRES'))
         self.wires = wrapping_list()
         self.wires.setAccessibleName('Wires in this circuit')
-        self.wires.setMinimumHeight(90)
-        right.addWidget(self.wires, 1)
+        self.wires.setMinimumHeight(70)
+        self.wires.setMaximumHeight(150)
+        right.addWidget(self.wires)
         right.addWidget(button('Remove selected wire', self.remove_wire, 'MakerQuiet'))
-        right.addWidget(section('CONNECT BY NAME'))
+        right.addWidget(section('CONNECT WITHOUT THE MOUSE'))
         self.endpoint_components = [QComboBox(), QComboBox()]
         self.endpoint_pins = [QComboBox(), QComboBox()]
         form = form_layout()
@@ -113,6 +131,7 @@ class WirePage:
             self.endpoint_components[index].currentIndexChanged.connect(lambda _, i=index: self.fill_pins(i))
         right.addLayout(form)
         right.addWidget(button('Connect these pins', self.connect_controls))
+        right.addStretch(1)
 
         middle = QVBoxLayout()
         middle.setContentsMargins(0, 0, 0, 0)
@@ -124,17 +143,27 @@ class WirePage:
         self.circuit_canvas.component_selected.connect(self.select_component_id)
         self.circuit_canvas.wire_selected.connect(self.select_wire_id)
         self.circuit_canvas.delete_pressed.connect(self.delete_selected)
+        self.circuit_canvas.part_pressed.connect(self.press_part)
         self.focus_targets['circuit-canvas'] = self.circuit_canvas
         middle.addWidget(self.circuit_canvas, 1)
         strip = QFrame()
         strip.setObjectName('MakerPanel')
         readings = QVBoxLayout(strip)
-        readings.setContentsMargins(14, 8, 14, 8)
+        readings.setContentsMargins(14, 7, 14, 7)
         readings.setSpacing(4)
         head = QHBoxLayout()
+        words = QVBoxLayout()   # The status and its note stack, so a small window does not squeeze the note.
+        words.setSpacing(0)
         self.wire_status = text('', 'MakerTitle', False)
-        head.addWidget(self.wire_status, 1)
-        head.addWidget(text('Teaching model. Check real wiring yourself.', 'MakerCaption', False))
+        words.addWidget(self.wire_status)
+        self.wire_detail = text('', 'MakerCaption')
+        words.addWidget(self.wire_detail)
+        head.addLayout(words, 1)
+        self.tidy_button = button('Tidy up', self.tidy_circuit, 'MakerQuiet')
+        self.tidy_button.setToolTip('Line every part up so nothing overlaps.')
+        head.addWidget(self.tidy_button)
+        self.readings_button = button('Readings', self.toggle_readings, 'MakerQuiet')
+        head.addWidget(self.readings_button)
         head.addWidget(compact(button('Check wiring', self.check_wiring), True))
         readings.addLayout(head)
         self.circuit_feedback = QPlainTextEdit()
@@ -142,15 +171,34 @@ class WirePage:
         self.circuit_feedback.setAccessibleName('Circuit readings and problems')
         self.circuit_feedback.setReadOnly(True)
         self.circuit_feedback.setMaximumHeight(96)
+        self.circuit_feedback.hide()
         readings.addWidget(self.circuit_feedback)
         self.focus_targets['wire-problems'] = strip
         middle.addWidget(strip)
-        return three_split(side_panel(left), wrap(middle), side_panel(right), [236, 620, 276])
+        return three_split(side_panel(left), wrap(middle), side_panel(right), [296, 760, 262])
+
+    def toggle_readings(self):
+        self.circuit_feedback.setVisible(not self.circuit_feedback.isVisible())
+
+    def filter_parts(self, words):
+        words = words.strip().lower()
+        for label, cards in self.part_titles:
+            shown = 0
+            for card_ in cards:
+                match = not words or words in (card_.title + ' ' + card_.detail).lower()
+                card_.setVisible(match)
+                shown += match
+            label.setVisible(shown > 0)
+
+    def press_part(self, cid):
+        c = next(x for x in self.project.data['circuit']['components'] if x['id'] == cid)
+        if c['kind'] in ('button', 'switch'):
+            self.change(lambda d: next(x for x in d['circuit']['components'] if x['id'] == cid)['properties'].update(pressed=not c['properties'].get('pressed', False)))
 
     def add_kind(self, kind):
-        count = len(self.project.data['circuit']['components'])
-        spot = [40 + (count % 4) * 200, 40 + (count // 4) * 200]
-        self.change(lambda d: d['circuit']['components'].append(component(kind, position=spot)))
+        made = component(kind)
+        made['position'] = free_spot(self.project.data['circuit']['components'], made)
+        self.change(lambda d: d['circuit']['components'].append(made))
         self.components.setCurrentRow(self.components.count() - 1)
         self.circuit_canvas.fit_view()
 
@@ -170,7 +218,8 @@ class WirePage:
     def select_component(self, row):
         c = self.selected_component()
         shown = c is not None
-        for widget in (self.component_title, self.component_remove):
+        self.component_empty.setVisible(not shown)
+        for widget in (self.component_title, self.component_about, self.component_picture, self.component_pins, self.component_remove):
             widget.setVisible(shown)
         if not shown:
             for widget in (self.component_value_label, self.component_slider, self.component_value, self.component_pressed):
@@ -179,7 +228,18 @@ class WirePage:
         self.circuit_canvas.selected_id = c['id']
         self.circuit_canvas.update()
         kind = c['kind']
-        self.component_title.setText(c['name'].upper())
+        self.component_title.setText(c['name'])
+        self.component_about.setText(ABOUT[kind])
+        picture = art(f'part-{kind}.png')
+        if not picture.isNull():
+            self.component_picture.setPixmap(picture.scaledToHeight(round(118 * self.scale), Qt.TransformationMode.SmoothTransformation))
+        names = {x['id']: x['name'] for x in self.project.data['circuit']['components']}
+        joined = []
+        for wire in self.project.data['circuit']['wires']:
+            for mine, other in (('from', 'to'), ('to', 'from')):
+                if wire[mine]['componentId'] == c['id']:
+                    joined.append(f'{wire[mine]["pin"]} → {names[wire[other]["componentId"]]} {wire[other]["pin"]}')
+        self.component_pins.setText('\n'.join(joined) or 'Nothing connected yet.\nDrag from a pin to another pin.')
         field = 'resistance' if kind in ('resistor', 'motor') else 'angle' if kind == 'servo' else 'value'
         editable = kind in ('resistor', 'motor', 'servo', 'potentiometer', 'distance_sensor', 'photoresistor', 'temperature_sensor')
         self._loading_component = True
@@ -300,12 +360,30 @@ class WirePage:
         self.circuit_feedback.setPlainText('\n'.join(lines) or 'Add components and connect their pins to begin.')
         errors = sum(1 for d in result.diagnostics if d['severity'] == 'error')
         warnings = sum(1 for d in result.diagnostics if d['severity'] == 'warning')
+        problem = next((d for d in result.diagnostics if d['severity'] in ('error', 'warning')), None)
         if not names:
             self.wire_status.setText('Nothing wired yet')
-        elif errors or warnings:
+            self.wire_detail.setText('Drag from one pin to another to add a wire.')
+        elif problem:
             self.wire_status.setText(f'{errors + warnings} thing{"s" if errors + warnings != 1 else ""} to fix')
+            self.wire_detail.setText(f'{names.get(problem.get("componentId"), "Circuit")}: {problem["message"]}')
         else:
             self.wire_status.setText('Wiring looks good')
+            self.wire_detail.setText('Teaching model. Check real wiring yourself.')
+
+    def tidy_circuit(self):
+        """Boards first, then everything else in neat columns with room for the wires."""
+        def edit(d):
+            parts = sorted(d['circuit']['components'], key=lambda c: c['kind'] not in ('uno', 'breadboard'))
+            x, y = 40, 40
+            for part in parts:
+                height = part_height(part)
+                if y > 40 and y + height > 860:
+                    x, y = x + WIDTH + 130, 40
+                part['position'] = [x, y]
+                y += height + 44
+        self.change(edit)
+        self.circuit_canvas.fit_view()
 
     def check_wiring(self):
         from ..workflow import live_circuit

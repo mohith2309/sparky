@@ -1,5 +1,6 @@
 """Small native presentation components, using the shared Sparky palette."""
 import math
+import re
 
 from PyQt6.QtCore import QRectF, QSize, Qt
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen
@@ -31,7 +32,8 @@ def compact(widget, primary=False):
     widget.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
     widget.setMinimumHeight(36)
     if primary:
-        widget.setObjectName('MakerPrimary')
+        # Coral belongs to Spark's next step alone, so a page's own main button is strong but not coral.
+        widget.setObjectName('MakerStrong')
     return widget
 
 
@@ -110,6 +112,18 @@ class ProjectCardDelegate(QStyledItemDelegate):
         painter.restore()
 
 
+def chevron(color):
+    """A small down arrow for drop-down boxes, in the theme's colour. Without it a styled box looks like
+    a text field and a kid cannot tell it opens. A style sheet can only show a picture from a file."""
+    from ..paths import scratch_dir
+    path = scratch_dir('maker-icons') / ('chevron-' + re.sub(r'[^0-9A-Za-z]', '', color) + '.svg')
+    if not path.exists():
+        path.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 12 12">'
+                        f'<path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="{color}" stroke-width="1.7" '
+                        'stroke-linecap="round" stroke-linejoin="round"/></svg>')
+    return path.as_posix()
+
+
 def maker_qss(p, scale=1):
     def px(value): return str(round(value * scale)) + 'px'
     ui = font_stack(UI_FONTS)
@@ -122,6 +136,9 @@ def maker_qss(p, scale=1):
     QFrame#MakerRibbon {{ background: {p['surface']}; border: none; border-bottom: 1px solid {p['line']}; }}
     QFrame#MakerRule {{ background: {p['line']}; border: none; }}
     QFrame#MakerCoach {{ background: {p['surface']}; border: none; border-top: 1px solid {p['border']}; }}
+    QFrame#MakerBubble {{ background: {p['bg']}; border: 1px solid {p['border']}; border-radius: 14px; }}
+    QLabel#MakerSay {{ font-size: {px(14)}; color: {p['text']}; }}
+    QLabel#MakerStep {{ font-family: {head}; font-size: {px(17)}; font-weight: 800; }}
     QFrame#MakerCard {{ background: {p['surface']}; border: 1px solid {p['border']}; border-radius: 12px; }}
     QFrame#MakerHero {{ background: {p['surface']}; border: 1px solid {p['line']}; border-radius: 16px; }}
     QFrame#MakerRow {{ background: transparent; border: none; border-bottom: 1px solid {p['line']}; }}
@@ -160,8 +177,28 @@ def maker_qss(p, scale=1):
     QPushButton#MakerDanger:hover {{ background: {p['danger_soft']}; }}
     QPushButton#MakerQuiet {{ background: transparent; border: none; color: {p['muted']}; padding: {px(5)} {px(8)}; }}
     QPushButton#MakerQuiet:hover {{ background: {p['surface2']}; color: {p['text']}; }}
-    QPushButton#MakerLarge {{ background: {p['accent']}; color: {p['accent_text']}; border: none; border-radius: 10px; padding: {px(9)} {px(18)}; font-size: {px(14)}; font-weight: 700; }}
-    QPushButton#MakerLarge:hover {{ background: {p['accent_hover']}; }}
+    QPushButton#MakerLarge {{ background: {p['surface']}; color: {p['text']}; border: 1.5px solid {p['faint']}; border-radius: 10px; padding: {px(9)} {px(18)}; font-size: {px(14)}; font-weight: 700; }}
+    QPushButton#MakerLarge:hover {{ background: {p['surface2']}; border-color: {p['text']}; }}
+    QPushButton#MakerStrong {{ background: {p['surface']}; color: {p['text']}; border: 1.5px solid {p['faint']}; font-weight: 700; }}
+    QPushButton#MakerStrong:hover {{ background: {p['surface2']}; border-color: {p['text']}; }}
+    QPushButton#MakerStrong:disabled {{ color: {p['muted']}; border-color: {p['border']}; }}
+    QPushButton#MakerChip {{ background: {p['surface']}; color: {p['muted']}; border: 1px solid {p['border']}; border-radius: {px(11)}; padding: {px(2)} {px(10)}; font-size: {px(11)}; font-weight: 700; }}
+    QListWidget#MakerWireSteps::indicator {{ width: {px(18)}; height: {px(18)}; border: 1.5px solid {p['faint']}; border-radius: 5px; background: {p['surface']}; }}
+    QListWidget#MakerWireSteps::indicator:checked {{ background: {p['success']}; border-color: {p['success']}; }}
+    QListWidget#MakerWireSteps::item {{ padding: {px(6)} {px(4)}; }}
+    QPushButton#MakerRow {{ background: transparent; border: none; border-radius: 8px; text-align: left; padding: {px(7)} {px(12)}; font-weight: 600; }}
+    QPushButton#MakerRow:hover {{ background: {p['surface2']}; }}
+    QPushButton#MakerChip:hover {{ background: {p['surface2']}; color: {p['text']}; }}
+    QPushButton#MakerChip:checked {{ background: {p['accent_soft']}; color: {p['text']}; border-color: {p['accent']}; }}
+    QPushButton#MakerRoom {{ background: transparent; color: {p['muted']}; border: none; border-radius: 7px; padding: {px(4)} {px(11)}; font-weight: 600; }}
+    QPushButton#MakerRoom:checked {{ background: {p['surface']}; color: {p['text']}; }}
+    QPushButton#MakerRoom:hover {{ color: {p['text']}; }}
+    QFrame#MakerRooms {{ background: {p['surface2']}; border: 1px solid {p['border']}; border-radius: 10px; }}
+    QProgressBar#MakerProgress {{ background: {p['surface2']}; border: none; border-radius: 3px; }}
+    QProgressBar#MakerProgress::chunk {{ background: {p['accent']}; border-radius: 3px; }}
+    QLabel#MakerPathCount {{ color: {p['muted']}; font-size: {px(12)}; font-weight: 700; }}
+    QLabel#MakerNote {{ color: {p['text']}; font-size: {px(13)}; font-weight: 600; }}
+    QLabel#MakerNote[state="error"] {{ color: {p['danger']}; }}
     QToolButton#MakerTool {{ border-radius: 7px; padding: {px(2)} {px(1)}; color: {p['text']}; font-size: {px(11)}; font-weight: 500; }}
     QToolButton#MakerTool:hover {{ background: {p['surface2']}; }}
     QToolButton#MakerTool:pressed, QToolButton#MakerTool:checked {{ background: {p['accent_soft']}; }}
@@ -174,12 +211,14 @@ def maker_qss(p, scale=1):
     QToolButton#MakerBrand {{ font-family: {head}; font-size: {px(19)}; font-weight: 800; color: {p['text']}; border-radius: 8px; padding: {px(3)} {px(6)}; }}
     QToolButton#MakerBrand:hover {{ background: {p['surface2']}; color: {p['text']}; }}
     QWidget#MakerViewTools {{ background: {p['surface']}; border: 1px solid {p['border']}; border-radius: 8px; }}
-    QToolButton#MakerViewTool {{ border-radius: 6px; padding: {px(4)}; }}
+    QToolButton#MakerViewTool {{ border-radius: 6px; padding: {px(4)} {px(8)}; color: {p['muted']}; font-weight: 600; }}
     QToolButton#MakerViewTool:hover {{ background: {p['surface2']}; }}
     QLineEdit#MakerProjectName {{ background: transparent; border: 1px solid transparent; font-weight: 600; font-size: {px(14)}; padding: {px(3)} {px(6)}; }}
     QLineEdit#MakerProjectName:hover, QLineEdit#MakerProjectName:focus {{ background: {p['bg']}; border-color: {p['border']}; }}
     QLineEdit {{ border-radius: 7px; padding: {px(5)} {px(8)}; }}
-    QComboBox {{ border-radius: 7px; padding: {px(4)} {px(8)}; }}
+    QComboBox {{ border-radius: 7px; padding: {px(4)} {px(26)} {px(4)} {px(8)}; }}
+    QComboBox::drop-down {{ border: none; width: {px(24)}; subcontrol-position: center right; }}
+    QComboBox::down-arrow {{ image: url("{chevron(p['muted'])}"); width: {px(11)}; height: {px(11)}; }}
     QDoubleSpinBox, QSpinBox {{ background: {p['surface']}; color: {p['text']}; border: 1px solid {p['border']}; border-radius: 7px; padding: {px(4)} {px(6)}; font-family: {code}; font-size: {px(12)}; selection-background-color: {p['sel']}; selection-color: {p['text']}; }}
     QDoubleSpinBox:focus, QSpinBox:focus {{ border-color: {p['focus']}; }}
     QDoubleSpinBox:disabled {{ color: {p['faint']}; }}
@@ -195,7 +234,8 @@ def maker_qss(p, scale=1):
     QMenu::item {{ padding: 8px 20px; border-radius: 5px; }}
     QMenu::item:selected {{ background: {p['accent_soft']}; color: {p['text']}; }}
     QTabWidget::pane {{ border: none; }}
-    QTabBar::tab {{ padding: {px(8)} {px(16)}; color: {p['muted']}; font-weight: 600; background: transparent; border: none; border-bottom: 2px solid transparent; }}
+    QTabBar {{ background: {p['surface']}; qproperty-drawBase: 0; }}
+    QTabBar::tab {{ padding: {px(8)} {px(16)}; color: {p['muted']}; font-weight: 600; background: {p['surface']}; border: none; border-bottom: 2px solid transparent; min-width: {px(96)}; }}
     QTabBar::tab:selected {{ color: {p['text']}; border-bottom: 2px solid {p['accent']}; }}
     QLabel#Toast {{ background: {p['text']}; color: {p['bg']}; border-radius: {px(10)}; padding: {px(9)} {px(14)}; font-size: {px(13)}; font-weight: 600; }}
     QLabel#Toast[state="error"] {{ background: {p['danger']}; color: {ink_on_color(p['danger'])}; }}

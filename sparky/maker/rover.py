@@ -17,7 +17,7 @@ SENSOR_MAX = 4000
 DEFAULTS = {'arena': {'width': 2000, 'height': 1400}, 'start': {'x': 250, 'y': 700, 'heading': 0},
             'obstacles': [], 'radius': 90, 'wheelBase': 140, 'maxSpeed': 250, 'duration': 20}
 TEST_KINDS = ('rover_no_collision', 'rover_travel')
-LIMITS = 'Kinematic model: no wheel slip, inertia, motor lag, battery sag, sensor noise or echoes; the sensor sees three rays.'
+LIMITS = 'This is a simple model. Real wheels slip, motors lag, batteries fade and sensors get noisy, so test it on a real floor too. The sensor here sees three rays.'
 
 
 def _keys(value, label, allowed):

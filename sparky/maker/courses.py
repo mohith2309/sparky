@@ -98,7 +98,7 @@ def _course_starter(course_id):
     if kind == 'blank': return MakerProject(new_project(course['title']))
     if kind == 'circuit':
         p = MakerProject(new_project(course['title']))
-        p.change(lambda d: d['circuit']['components'].extend([component('uno', position=[30,70]), component('resistor', position=[300,70]), component('led', position=[500,70])]))
+        p.change(lambda d: d['circuit']['components'].extend([component('uno', position=[40,40]), component('resistor', position=[340,40]), component('led', position=[640,40])]))
         return p
     p = smart_barrier()
     def edit(d):
@@ -119,11 +119,11 @@ def smart_barrier():
     project = MakerProject(new_project('Smart barrier'))
     base = project.add_sketch(width=40, height=40, depth=35)
     arm = project.add_sketch(width=100, height=10, depth=5)
-    board = component('uno', position=[30, 70])
-    pot = component('potentiometer', position=[300, 40])
-    servo = component('servo', position=[300, 200])
-    resistor = component('resistor', position=[500, 50])
-    led = component('led', position=[500, 200])
+    board = component('uno', position=[40, 40])
+    pot = component('potentiometer', position=[340, 40])
+    servo = component('servo', position=[340, 260])
+    resistor = component('resistor', position=[640, 40])
+    led = component('led', position=[640, 260])
     wires = []
     def wire(a, ap, b, bp, color='#d97757'):
         wires.append({'id': identifier(), 'from': {'componentId': a['id'], 'pin': ap}, 'to': {'componentId': b['id'], 'pin': bp}, 'color': color})
@@ -185,18 +185,37 @@ ROVER_ARENA = {'arena': {'width': 2000, 'height': 1400}, 'start': {'x': 250, 'y'
                              {'x': 1450, 'y': 1000, 'width': 320, 'height': 160}],
                'radius': 90, 'wheelBase': 140, 'maxSpeed': 250, 'duration': 20}
 
+# Ready-made arenas that match real challenges. Each keeps the same car settings as ROVER_ARENA.
+ARENAS = {
+    'blocks': ('Blocks', 'An open floor with three blocks to steer round.', ROVER_ARENA),
+    'loop': ('Race loop', 'A track round an island, like a wall-following race.',
+             {**ROVER_ARENA, 'start': {'x': 250, 'y': 700, 'heading': 90},
+              'obstacles': [{'x': 560, 'y': 420, 'width': 880, 'height': 560}]}),
+    'maze': ('Little maze', 'Two walls with gaps. Find the way through.',
+             {**ROVER_ARENA, 'start': {'x': 250, 'y': 1150, 'heading': 0},
+              'obstacles': [{'x': 650, 'y': 400, 'width': 60, 'height': 1000},
+                            {'x': 1300, 'y': 0, 'width': 60, 'height': 1000}]}),
+}
+
 
 def obstacle_rover(complete=True):
     """Two driven wheels, an ultrasonic sensor and an obstacle arena."""
     project = MakerProject(new_project('Obstacle rover' if complete else 'Build an obstacle-avoiding rover'))
-    chassis = project.add_sketch(width=160, height=120, depth=30)
+    chassis = project.add_sketch(width=160, height=110, depth=26)
     left_wheel = project.add_sketch('circle', radius=35, depth=20)
     right_wheel = project.add_sketch('circle', radius=35, depth=20)
-    eye = project.add_sketch(width=20, height=46, depth=22)
-    board = component('uno', position=[30, 60])
-    drivers = [component('motor_driver', 'Left driver', [330, 40]), component('motor_driver', 'Right driver', [330, 250])]
-    motors = [component('motor', 'Left wheel motor', [610, 40]), component('motor', 'Right wheel motor', [610, 250])]
-    sonar = component('distance_sensor', 'Distance sensor', [330, 470], value=1000)
+    eye = project.add_sketch(width=14, height=70, depth=26)
+    extras = [(project.add_sketch(width=96, height=78, depth=16), 'Battery deck', [-14, 0, 50], [0, 0, 0], '#2f3a44'),
+              (project.add_sketch(width=64, height=46, depth=6), 'Controller board', [-14, 0, 66], [0, 0, 0], '#0e7c7b'),
+              (project.add_sketch('circle', radius=15, depth=6), 'Left hub', [0, 84, 35], [90, 0, 0], '#d97757'),
+              (project.add_sketch('circle', radius=15, depth=6), 'Right hub', [0, -78, 35], [90, 0, 0], '#d97757'),
+              (project.add_sketch('circle', radius=11, depth=8), 'Left eye', [90, 18, 50], [0, 90, 0], '#c9ced4'),
+              (project.add_sketch('circle', radius=11, depth=8), 'Right eye', [90, -18, 50], [0, 90, 0], '#c9ced4'),
+              (project.add_sketch('circle', radius=9, depth=24), 'Caster', [-62, 0, 0], [0, 0, 0], '#5b6470')]
+    board = component('uno', position=[40, 40])
+    drivers = [component('motor_driver', 'Left driver', [340, 40]), component('motor_driver', 'Right driver', [340, 280])]
+    motors = [component('motor', 'Left wheel motor', [640, 40]), component('motor', 'Right wheel motor', [640, 280])]
+    sonar = component('distance_sensor', 'Distance sensor', [340, 520], value=1000)
     wires = []
     def wire(a, ap, b, bp, color):
         wires.append({'id': identifier(), 'from': {'componentId': a['id'], 'pin': ap}, 'to': {'componentId': b['id'], 'pin': bp}, 'color': color})
@@ -212,15 +231,18 @@ def obstacle_rover(complete=True):
     def edit(d):
         d['extensions']['plan'] = {'kind': 'rover', 'goal': 'A rover that finds its own way around obstacles.',
                                    'goals': [{'id': identifier(), 'text': 'It turns before it hits something', 'done': False}]}
-        d['solids'][0].update(name='Chassis', position=[0, 0, 20], color='#6a9bcc')
-        d['solids'][1].update(name='Left wheel', position=[0, 80, 35], rotation=[90, 0, 0], color='#3d3d3a')
-        d['solids'][2].update(name='Right wheel', position=[0, -60, 35], rotation=[90, 0, 0], color='#3d3d3a')
-        d['solids'][3].update(name='Sensor', position=[78, 0, 50], color='#e3b341')
+        d['solids'][0].update(name='Chassis', position=[0, 0, 24], color='#4f8fce')
+        d['solids'][1].update(name='Left wheel', position=[0, 78, 35], rotation=[90, 0, 0], color='#2b2d31')
+        d['solids'][2].update(name='Right wheel', position=[0, -58, 35], rotation=[90, 0, 0], color='#2b2d31')
+        d['solids'][3].update(name='Sensor', position=[84, 0, 37], color='#e3b341')
+        for solid_id, name, position, rotation, color in extras:
+            next(s for s in d['solids'] if s['id'] == solid_id).update(name=name, position=position, rotation=rotation, color=color)
         d['circuit'] = {'components': [board, *drivers, *motors, sonar], 'wires': wires}
         d['code']['source'] = ROVER_CODE if complete else ROVER_STARTER_CODE
         d['extensions']['rover'] = {'leftMotorId': motors[0]['id'], 'rightMotorId': motors[1]['id'], 'sensorId': sonar['id'],
                                     **deepcopy(ROVER_ARENA)}
-        d['courses']['active'] = 'rover'
+        if not complete:
+            d['courses']['active'] = 'rover'
         d['robot']['tests'] = [{'name': 'Rover never bumps into anything', 'kind': 'rover_no_collision'},
                                {'name': 'Rover explores at least 1.5 m', 'kind': 'rover_travel', 'minimum': 1500}]
     project.change(edit)

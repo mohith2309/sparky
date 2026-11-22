@@ -85,6 +85,8 @@ class SettingsPage:
             data['appearance'].update(theme=key, accent=design.theme(key)['accent'])
             data['appearance'].pop('customColors', None)
         self.change(apply)
+        if not self._refreshing:       # only the maker's own choice, not showing an opened project
+            self.settings().setValue('maker/theme', key)    # new projects and examples open in this look too
 
     def choose_token_color(self):
         key = self.color_token.currentData()

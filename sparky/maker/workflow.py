@@ -18,25 +18,67 @@ STAGE_IDS = tuple(key for key, _ in STAGES)
 KINDS = {
     'machine': {'title': 'A moving machine', 'detail': 'Parts, a circuit and code that make something move.',
                 'stages': STAGE_IDS, 'goals': ['It moves when I change the input', 'Nothing hits anything while it moves']},
-    'rover': {'title': 'A robot that drives', 'detail': 'Motors and sensors that find their own way.',
+    'rover': {'title': 'A robot car', 'detail': 'Motors and sensors that find their own way.',
               'stages': ('plan', 'design', 'wire', 'code', 'test', 'make'), 'goals': ['It drives around obstacles without bumping']},
-    'gadget': {'title': 'An electronic gadget', 'detail': 'A circuit and code. No 3D parts needed.',
+    'gadget': {'title': 'A gadget', 'detail': 'A circuit and code. No 3D parts needed.',
                'stages': ('plan', 'wire', 'code', 'test', 'make'), 'goals': ['It reacts when I change the input']},
-    'part': {'title': 'A part to 3D print', 'detail': 'One useful object, measured and ready to print.',
+    'part': {'title': 'A printed part', 'detail': 'One useful object, measured and ready to print.',
              'stages': ('plan', 'design', 'make'), 'goals': ['It is the right size for the job']},
-    'animation': {'title': 'A moving model', 'detail': 'Parts and hinges, animated to show how it works.',
+    'animation': {'title': 'An animation', 'detail': 'Parts and hinges, animated to show how it works.',
                   'stages': ('plan', 'design', 'move', 'make'), 'goals': ['The motion looks right from every side']},
 }
 
 PLA_GRAMS_PER_MM3 = 1.24e-3
 
 
+BUILD_DAY = (('print', 'stage-make.png', 'Print the parts', 'Use the 3MF or STL files. Check each part fits your printer first.'),
+             ('get', 'part-motor.png', 'Get the parts', 'Everything is on the shopping list in the build sheet.'),
+             ('wire', 'stage-wire.png', 'Wire it for real', 'One wire at a time, the same as on screen. Unplug power while you wire.'),
+             ('code', 'stage-code.png', 'Send the code', 'Export the Arduino sketch and upload it to your board.'),
+             ('power', 'stage-test.png', 'First power-on checks', 'Motors turn the right way, each sensor reads, then a real run.'))
+
+
+def wire_steps(circuit):
+    """Every wire of the circuit as one plain step for wiring the real thing: power first, then ground, then signals."""
+    from .viewport import pin_words
+    parts = {c['id']: c for c in circuit['components']}
+
+    def end(e):
+        part = parts.get(e['componentId'])
+        return f'{part["name"]} {pin_words(part["kind"], e["pin"]).split(":")[0]}' if part else e['pin']
+
+    def rank(w):
+        pins = {w['from']['pin'], w['to']['pin']}
+        return 0 if pins & {'5V', '3V3', 'VCC', 'VM'} else 1 if 'GND' in pins else 2   # A motor's minus leg is not ground.
+    steps = []
+    for w in sorted(circuit['wires'], key=rank):
+        kind = ('Red wire (power)', 'Black wire (ground)', 'Any colour (signal)')[rank(w)]
+        steps.append({'id': w['id'], 'text': f'{kind}: {end(w["from"])} to {end(w["to"])}'})
+    return steps
+
+
+def validate_build_day(data):
+    """extensions.buildDay: the Build day steps the maker has ticked after doing them for real."""
+    day = data['extensions'].get('buildDay')
+    if day is None:
+        return
+    known = {key for key, *_ in BUILD_DAY}
+    wires = day.get('wires', []) if isinstance(day, dict) else None
+    if not isinstance(wires, list) or len(wires) > 400 or any(not isinstance(w, str) or len(w) > 80 for w in wires) or len(set(wires)) != len(wires):
+        raise ProjectError('Build day keeps a list of the wires you have done.')
+    if not isinstance(day, dict) or set(day) - {'done', 'wires'} or not isinstance(day.get('done', []), list) \
+            or any(not isinstance(k, str) or k not in known for k in day.get('done', [])) or len(set(day.get('done', []))) != len(day.get('done', [])):
+        raise ProjectError('Build day keeps a list of the steps you have done.')
+
+
 def validate_plan(data):
     plan = data['extensions'].get('plan')
     if plan is None:
         return None
-    if not isinstance(plan, dict) or set(plan) - {'kind', 'goal', 'goals'}:
+    if not isinstance(plan, dict) or set(plan) - {'kind', 'goal', 'goals', 'firstLight'}:
         raise ProjectError('A project plan has a kind, a goal and a list of goals.')
+    if type(plan.get('firstLight', False)) is not bool:
+        raise ProjectError('First light is on or off.')
     if plan.get('kind') not in KINDS:
         raise ProjectError('Choose what kind of project this is.')
     text(plan.get('goal', ''), 'Project goal', 300, empty=True)
@@ -68,8 +110,9 @@ def kind_of(data):
 
 
 def path_of(data):
-    kind = kind_of(data)
-    return KINDS[kind]['stages'] if kind else STAGE_IDS
+    """Only a chosen plan narrows the path: what is on the bench so far must not hide a stage."""
+    plan = data['extensions'].get('plan')
+    return KINDS[plan['kind']]['stages'] if plan else STAGE_IDS
 
 
 def code_lines(data):

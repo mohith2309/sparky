@@ -16,16 +16,26 @@ SKIP_SUFFIXES = {".pyc", ".icns", ".ico"}
 SKIP_NAMES = {"__pycache__", ".DS_Store", "brand-board.png"}
 
 
+def _inside_repo(item):
+    """A pack holds real files from this repository only. A planted link could otherwise carry
+    a key or another private file into a published pack (Codex Security scan 2026-11-21)."""
+    if item.is_symlink() or not item.resolve().is_relative_to(REPO.resolve()):
+        raise ValueError(f"Refusing to pack {item}: it is a link or points outside the repository.")
+    return item
+
+
 def pack_files():
     for top in INCLUDE:
         path = REPO / top
-        if path.is_file():
-            yield path
+        if path.is_symlink() or path.is_file():
+            yield _inside_repo(path)
             continue
         for item in sorted(path.rglob("*")):
+            if item.is_symlink():
+                _inside_repo(item)
             if item.is_file() and not (set(item.relative_to(REPO).parts) & SKIP_NAMES) \
                     and item.suffix not in SKIP_SUFFIXES:
-                yield item
+                yield _inside_repo(item)
 
 
 def build(out_dir):

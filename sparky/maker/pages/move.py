@@ -4,7 +4,8 @@ import math
 import time
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QComboBox, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QSlider, QVBoxLayout
+from PyQt6.QtWidgets import (QComboBox, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QPushButton,
+                             QSlider, QVBoxLayout, QWidget)
 
 from ..animation import pose, remove_joint as remove_animation_joint, tracks_of, validate_animation
 from ..project import ProjectError, identifier
@@ -54,29 +55,54 @@ class MovePage:
         for title, axis in AXES:
             self.axis_preset.addItem(title, axis)
         self.axis_preset.currentIndexChanged.connect(self.choose_axis)
-        form.addRow('Pivot (mm)', self.pivot_field)
-        form.addRow('Turns', self.axis_preset)
-        form.addRow('Axis', self.axis_field)
-        self.joint_form = form
+        exact_form = form_layout()
+        exact_form.addRow('Pivot (mm)', self.pivot_field)
+        exact_form.addRow('Turns', self.axis_preset)
+        exact_form.addRow('Axis', self.axis_field)
+        self.joint_form = exact_form
         self.joint_min, self.joint_max = number_box(0, -360, 360), number_box(90, -360, 360)
         limits = QHBoxLayout()
         limits.addWidget(self.joint_min)
         limits.addWidget(text('to', 'MakerCaption', False))
         limits.addWidget(self.joint_max)
-        form.addRow('Range (°)', limits)
+        exact_form.addRow('Range (°)', limits)
         self.pivot_field.changed.connect(self.joint_edited)
         self.axis_field.changed.connect(self.joint_edited)
         self.joint_min.valueChanged.connect(self.joint_edited)
         self.joint_max.valueChanged.connect(self.joint_edited)
         self.form_host = wrap(form)
         controls.addWidget(self.form_host)
-        self.swing_label = text('Try it: 0°', 'MakerCaption')
+        controls.addWidget(section('SWING IT'))
+        self.swing_label = text('Swing it: 0°', 'MakerCaption')
         controls.addWidget(self.swing_label)
         self.swing = QSlider(Qt.Orientation.Horizontal)
         self.swing.setAccessibleName('Swing the hinge to check its pivot')
         self.swing.setRange(0, 1000)
         self.swing.valueChanged.connect(self.show_swing)
         controls.addWidget(self.swing)
+        controls.addWidget(section('POSES'))
+        controls.addWidget(text('Swing it where you want, then save it. Drag the timeline to the next moment and do it again.', 'MakerCaption'))
+        pose_row = QHBoxLayout()
+        self.save_pose_button = compact(button('Save this pose', self.save_pose), True)
+        self.focus_targets['save-pose'] = self.save_pose_button
+        pose_row.addWidget(self.save_pose_button)
+        pose_row.addWidget(compact(button('Remove pose', self.remove_keyframe, 'MakerQuiet')))
+        pose_row.addStretch(1)
+        controls.addLayout(pose_row)
+        self.pose_list_slot = QVBoxLayout()
+        controls.addLayout(self.pose_list_slot)
+        self.move_exact_button = QPushButton('Exact numbers  ▸')
+        self.move_exact_button.setObjectName('MakerQuiet')
+        self.move_exact_button.setCheckable(True)
+        self.move_exact_button.setAccessibleName('Show exact numbers: pivot, direction, range, start, end, seconds and easing')
+        controls.addWidget(self.move_exact_button)
+        self.move_exact = QWidget()
+        exact = QVBoxLayout(self.move_exact)
+        exact.setContentsMargins(0, 0, 0, 0)
+        exact.addWidget(wrap(exact_form))
+        controls.addWidget(self.move_exact)
+        self.move_exact_button.toggled.connect(self.toggle_move_exact)
+        panel, controls = controls, exact
         controls.addWidget(section('ANIMATION'))
         self.animation_joint = QComboBox()
         self.animation_joint.setAccessibleName('Animated hinge')
@@ -95,7 +121,8 @@ class MovePage:
         animate.addRow('Easing', self.animation_easing)
         controls.addLayout(animate)
         save = button('Animate this hinge', self.save_animation)
-        save.setToolTip('Makes a simple start-to-end motion for this hinge, replacing extra keyframes (Undo restores them).')
+        self.focus_targets['animate-hinge'] = save
+        save.setToolTip('Makes a simple start-to-end motion for this hinge, replacing extra poses (Undo brings them back).')
         controls.addWidget(save)
         keys = form_layout()
         self.keyframe_time = number_box(1.5, 0, 30)
@@ -103,16 +130,14 @@ class MovePage:
         keys.addRow('At second', self.keyframe_time)
         keys.addRow('Angle °', self.keyframe_angle)
         controls.addLayout(keys)
-        actions = QGridLayout()
-        actions.setSpacing(6)
-        actions.addWidget(button('Add keyframe', self.add_keyframe), 0, 0)
-        actions.addWidget(button('Remove keyframe', self.remove_keyframe), 0, 1)
-        controls.addLayout(actions)
+        controls.addWidget(button('Save a pose at these numbers', self.add_keyframe))
         self.keyframes = QListWidget()
-        self.keyframes.setAccessibleName('Animation keyframes')
-        self.keyframes.setMaximumHeight(90)
-        controls.addWidget(self.keyframes)
-        controls.addStretch(1)
+        self.keyframes.setAccessibleName('Poses: where the hinge is at each moment (also called keyframes)')
+        self.keyframes.setMaximumHeight(120)
+        self.pose_list_slot.addWidget(self.keyframes)
+        opened = self.settings().value('maker/moveExact', 'false') == 'true'
+        self.move_exact_button.setChecked(opened)
+        self.move_exact.setVisible(opened)
 
         main = QVBoxLayout()
         main.setContentsMargins(0, 0, 0, 0)
@@ -131,11 +156,12 @@ class MovePage:
         row.setContentsMargins(12, 6, 12, 6)
         row.addWidget(compact(button('Play', self.play_animation), True))
         row.addWidget(compact(button('Stop', self.stop_animation)))
-        self.animation_feedback = text('Choose a hinge and press Animate this hinge. Double-click the timeline to add a keyframe.', 'MakerCaption')
+        self.animation_feedback = text('Swing the hinge, press Save this pose, drag the timeline on, and save the next one. Then Play.', 'MakerCaption')
         row.addWidget(self.animation_feedback, 1)
         row.addWidget(compact(button('Export GIF…', self.export_animation_gif)))
         main.addLayout(row)
-        return side_split(side_panel(controls), wrap(main), [290, 810])
+        panel.addStretch(1)
+        return side_split(side_panel(panel), wrap(main), [290, 810])
 
     # ---- hinges ----
     def joint_values(self):
@@ -231,7 +257,7 @@ class MovePage:
         joint = self.project.data['robot']['joints'][row]
         low, high = joint.get('limits', [-180, 180])
         angle = low + (high - low) * value / 1000
-        self.swing_label.setText(f'Try it: {angle:.0f}°')
+        self.swing_label.setText(f'Swing it: {angle:.0f}°')
         trial = {'robot': self.project.data['robot'], 'extensions': {'animation': {
             'jointId': joint['id'], 'duration': 1, 'start': angle, 'end': angle}}}
         self.animation_view.set_meshes(pose(trial, self.geometry.visible_meshes(), 0))
@@ -243,6 +269,29 @@ class MovePage:
                      'easing': self.animation_easing.currentData()}
         self.change(lambda d: d['extensions'].update(animation=animation))
         self.scrub_animation(self.animation_timeline.value())
+
+    def toggle_move_exact(self, opened):
+        self.move_exact.setVisible(opened)
+        self.move_exact_button.setText('Exact numbers  ▾' if opened else 'Exact numbers  ▸')
+        self.settings().setValue('maker/moveExact', 'true' if opened else 'false')
+
+    def save_pose(self):
+        """Pose 1, Pose 2, Play: save where the hinge is swung to, at the moment the timeline shows."""
+        row = self.joints.currentRow()
+        joints = self.project.data['robot']['joints']
+        if not 0 <= row < len(joints):
+            self.tell('Add a hinge first.')
+            return
+        joint = joints[row]
+        low, high = joint.get('limits', [-180, 180])
+        angle = round(low + (high - low) * self.swing.value() / 1000, 1)
+        duration = (self.project.data['extensions'].get('animation') or {}).get('duration', self.animation_duration.value())
+        seconds = round(self.animation_timeline.value() / 1000 * duration, 2)
+        self._add_key(joint['id'], seconds, angle)
+        poses = sum(len(t['keyframes']) for t in tracks_of(self.project.data['extensions'].get('animation') or {}))
+        nxt = min(1000, self.animation_timeline.value() + round(1000 / max(1, duration)))
+        self.animation_timeline.setValue(nxt)   # On to the next moment, ready for the next pose.
+        self.tell(f'Saved a pose: {angle:g}° at {seconds:g} s. {poses} poses so far. Swing it again, or press Play.')
 
     def add_keyframe(self):
         joint_id = self.animation_joint.currentData()
@@ -292,7 +341,7 @@ class MovePage:
     def remove_keyframe(self):
         item = self.keyframes.currentItem()
         if item is None:
-            self.tell('Choose a keyframe in the list first.')
+            self.tell('Choose a pose in the list first.')
             return
         track_index, key_index = item.data(Qt.ItemDataRole.UserRole)
 
@@ -354,7 +403,7 @@ class MovePage:
         from ...ide.gif import GifWriter, frame_from_qimage
         animation = self.guard(lambda: validate_animation(self.project.data))
         if not animation:
-            self.tell('Save animation keyframes first.')
+            self.tell('Save some poses first.')
             return None
         if path is None:
             path, _ = QFileDialog.getSaveFileName(self, 'Export animation', 'animation.gif', 'Animated GIF (*.gif)')
@@ -386,7 +435,7 @@ class MovePage:
 
     def play_animation(self):
         if not self.guard(lambda: validate_animation(self.project.data)):
-            self.tell('Save animation keyframes first.')
+            self.tell('Save some poses first.')
             return
         self.timer.stop()
         self.animation_started = time.monotonic()

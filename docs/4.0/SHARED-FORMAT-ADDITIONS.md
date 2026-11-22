@@ -199,3 +199,10 @@ Besides the four names, a fillet or chamfer's `edges` may be `{"near": [[x, y, z
 - Only a part with `step`, on a client with a CAD kernel, can be an operand. Otherwise using it as an operand fails with a plain message.
 
 Shared fixture: `tests/fixtures/curves.sparkmaker` with `curves.expected.json`.
+
+## 8. Waiting in code, and the First light plan (desktop 4.0, 20 Nov 2026)
+
+- New command `wait <seconds>`: more than 0 and at most 10 seconds, and at most 30 seconds of waiting in one loop. The runner records what every pin looked like at each wait (`frames`, `loopSeconds`), so a blink can be played back. The Arduino export writes `delay(<milliseconds>);`.
+- `extensions.plan.firstLight` (optional, true or false) marks the 5-minute first-run build. Guides use their eight-step First light list for it.
+- The web studio reads `wait` (same frames and `delay()` export) and accepts the First light flag since 20 Nov. Its First light guide is not built yet.
+- `extensions.buildDay` (optional): `{"done": [...], "wires": [...]}`. `done` holds Build day steps ticked after doing them for real (`print`, `get`, `wire`, `code`, `power`, each at most once); `wires` holds wire ids ticked while wiring the real board (at most 400, each once). Both apps validate it; only the desktop shows Build day so far.

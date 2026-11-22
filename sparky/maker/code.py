@@ -26,7 +26,10 @@ COMMANDS = [
     ('servo', re.compile(rf'servo ({_PIN}) to (.+)')),
     ('pwm', re.compile(rf'pwm ({_PIN}) to (.+)')),
     ('set', re.compile(rf'set ({_NAME}) to (.+)')),
+    ('wait', re.compile(r'wait (\d+(?:\.\d+)?)')),
 ]
+MAX_WAIT = 10        # seconds in one wait
+MAX_LOOP_TIME = 30   # seconds of waiting in one loop
 IF_RE = re.compile(r'if (.+?) (<=|>=|==|!=|<|>) (.+)')
 COMPARE = {'<': lambda a, b: a < b, '>': lambda a, b: a > b, '<=': lambda a, b: a <= b,
            '>=': lambda a, b: a >= b, '==': lambda a, b: a == b, '!=': lambda a, b: a != b}
@@ -101,13 +104,15 @@ def compile_program(source):
                     if match:
                         break
                 else:
-                    raise ProjectError('Expected read analog, read distance, write, pwm, servo, set, if, else or end. See the example.')
+                    raise ProjectError('Expected read analog, read distance, write, pwm, servo, set, wait, if, else or end. See the example.')
                 if kind in ('servo', 'pwm', 'set'):
                     check_syntax(match[2])
                 if kind == 'pwm' and match[1] not in PWM_PINS:
                     raise ProjectError('Uno PWM uses D3, D5, D6, D9, D10 or D11.')
                 if kind == 'distance' and match[1] == match[2]:
                     raise ProjectError('Use two different pins for TRIG and ECHO.')
+                if kind == 'wait' and not 0 < float(match[1]) <= MAX_WAIT:
+                    raise ProjectError(f'Wait between 0 and {MAX_WAIT} seconds, for example: wait 0.5')
                 statements.append({'line': line_no, 'text': line, 'kind': kind, 'args': match.groups()})
         except ProjectError as exc:
             raise ProjectError(f'Line {line_no}: {exc}') from exc
@@ -191,6 +196,7 @@ def run(project, sensors=None):
     statements = compile_program(project['code']['source'])
     check_pin_usage(statements)
     variables, outputs, commands, trace = {}, {board['id']: {}}, {}, []
+    frames, clock = [], 0.0   # What the pins looked like at each wait, so a blink can be played back.
     index = 0
     while index < len(statements):
         st = statements[index]
@@ -227,12 +233,19 @@ def run(project, sensors=None):
                 outputs[board['id']][args[0]] = math.floor(duty * 255 + .5) / 255 * 5
             elif kind == 'set':
                 variables[args[0]] = expression(args[1], variables)
+            elif kind == 'wait':
+                frames.append({'time': clock, 'outputs': dict(outputs[board['id']]), 'servoCommands': dict(commands)})
+                clock += float(args[0])
+                if clock > MAX_LOOP_TIME:
+                    raise ProjectError(f'One loop can wait {MAX_LOOP_TIME} seconds at most.')
         except ProjectError as exc:
             raise ProjectError(f'Line {st["line"]}: {exc}') from exc
         trace.append({'line': st['line'], 'command': st['text'], 'variables': dict(variables)})
         index = jump
     result = simulate(project['circuit'], outputs, commands)
-    return {'circuit': result, 'variables': variables, 'trace': trace, 'outputs': outputs, 'servoCommands': commands}
+    frames.append({'time': clock, 'outputs': dict(outputs[board['id']]), 'servoCommands': dict(commands)})
+    return {'circuit': result, 'variables': variables, 'trace': trace, 'outputs': outputs, 'servoCommands': commands,
+            'frames': frames, 'loopSeconds': clock, 'boardId': board['id']}
 
 
 DISTANCE_HELPER = '''float sparkyDistanceCm(int trig, int echo) {
@@ -289,6 +302,8 @@ def arduino_source(project):
             outputs.add(a[0][1:]); lines.append((depth, f'analogWrite({a[0][1:]}, int(constrain(({a[1]}), 0.0f, 1.0f) * 255.0f + 0.5f));'))
         elif kind == 'set':
             lines.append((depth, f'{a[0]} = {a[1]};'))
+        elif kind == 'wait':
+            lines.append((depth, f'delay({round(float(a[0]) * 1000)});'))
         elif kind == 'if':
             lines.append((depth, f'if (({a[0]}) {a[1]} ({a[2]})) {{')); depth += 1
         elif kind == 'else':

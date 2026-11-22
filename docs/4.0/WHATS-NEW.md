@@ -8,14 +8,22 @@ tested today; anything still in progress is listed at the end.
 Every project now moves along one path: **Plan, Design, Wire, Code, Move, Test, Make**. The path sits at the top of the window, shows real status for each stage, and is how you get around. A `.sparkmaker` file holds it all, and the desktop app and the web studio open the same file.
 
 - **Plan**: say what you are making. The path changes to fit: a printed part skips the circuit, a gadget skips the 3D parts. Your own checks come back on the Test page.
-- **Spark**: always at the bottom of the window with one next step and a button that takes you there and points at the control. A running course lives here too, beside your work. **Ask Spark** answers offline, or uses a model you connect in Settings.
-- **Design**: real CAD. Sketch outlines with straight edges, true arcs of an exact radius or smooth spline curves, with rules like horizontal, equal, square and angle that a solver keeps true while you drag. Extrude, revolve, round, bevel, hollow, drill, pattern, mirror, join, cut and overlap. Pick single edges on the model. Every feature stays editable, runs with a live preview, and a bad number is refused without breaking anything. Import STL and STEP files. Duplicate, delete and recolour parts.
-- **Wire**: a visual parts list and a live board. LEDs glow, servos turn, knobs point and problems show on the part. Drag pin to pin. Includes an Uno, breadboard, resistors, LEDs, RGB LEDs, buttons, switches, knobs, light, temperature and distance sensors, buzzers, servos, motors and drivers.
+- **Spark**: your guide from the first step to the last. Pick "Build it with Spark" and Spark stands at the bottom of the window, says what to do next, puts a ring round the exact control and cheers when it is done. Every kind of project has its own steps: 23 for a machine, 18 for a rover, 14 for a gadget, 10 for an animation, 6 for a printed part. Press Do it for me on any step you want to skip past. Spark watches your real project, so work you do your own way moves the guide on too. A running course lives in the same bar.
+- **Design**: pick a shape and it lands beside your other parts in the next colour. Drag a part to move it, drag the white squares to change its size, drag the arrows to lift it and the round button to turn it, each with a live number and one undo. Turned parts keep their handles. Then real CAD: sketch outlines with straight edges, true arcs of an exact radius or smooth spline curves, rules like horizontal, equal or square, round and bevel picked edges, hollow, holes, patterns, mirrors, joins and cuts, and STL or STEP import.
+- **Wire**: big picture cards in plain groups (the brain, things that sense, things that do, keeps things safe), each with a line about what it does, and a search box. On the board every part is a large card with its picture and big coloured pins. LEDs glow, servos turn, knobs point and problems show on the part. Drag pin to pin. Tidy up lines every part up when a board gets crowded.
 - **Code**: a small, safe hardware language with colours, line numbers and marked errors. Export a real Arduino sketch.
 - **Move**: join parts with hinges, swing them to check the pivot, and animate up to six hinges on a keyframe timeline. Export a GIF.
-- **Test**: Run all tests proves wiring, code, the machine and the rover, then shows the evidence and your own checks in one report. Machines run with rigid-body physics in the full runtime. The rover drives a top-down arena you can rearrange.
+- **Test**: Run all tests proves wiring, code, the machine and the rover, then shows the evidence and your own checks in one report. The rover drives in real 3D: your own parts roll round a walled arena past solid blocks, with the trail and the sensor beam drawn on the floor and a chase camera that follows it. Click a block to remove it, or open the map to drag obstacles. Machines run with rigid-body physics in the full runtime. The rover drives a top-down arena you can rearrange.
 - **Make**: every file in one place: STL, 3MF, STEP, Arduino sketch, URDF robot, GIF, and a build sheet with a shopping list, print list, pins and wiring, as a web page or PDF.
 - **Learn**: eight courses with 30 checkpoints, each checked against your real project.
+
+## Never lost
+
+- Home asks "What will you make?" with five big pictures, each with its level and how long it takes. The first time, Spark offers a light that blinks in 5 minutes.
+- Your work saves itself as you go. There is no Save button to forget; "Save a copy" and earlier versions are in the menu.
+- Spark has three modes: Guide me, Hints only and Quiet. Every message comes from Spark, never a pop-up over your work.
+- The path shows only the steps your project needs, and how many are done.
+- Buttons use kid words, with the real engineering word when you point at them.
 
 ## Make it yours
 

@@ -117,6 +117,17 @@ def simulate(circuit, outputs=None, servo_commands=None):
     def diagnostic(severity, message, cid=None):
         result.diagnostics.append({'severity': severity, 'message': message, 'componentId': cid})
 
+    def waits_for_code(led_id):
+        """The LED's long leg reaches a board digital pin through one resistor, so code can light it."""
+        boards = {c['id'] for c in components if c['kind'] == 'uno'}
+        resistors = {c['id'] for c in components if c['kind'] == 'resistor'}
+        for member in groups.get(uf.find((led_id, 'A')), []):
+            if member[0] in resistors:
+                other = (member[0], '2' if member[1] == '1' else '1')
+                if any(b in boards and pin.startswith('D') for b, pin in groups.get(uf.find(other), [])):
+                    return True
+        return False
+
     def supply(point, value):
         net = uf.find(point)
         if net in known and abs(known[net] - value) > 0.05:
@@ -298,6 +309,9 @@ def simulate(circuit, outputs=None, servo_commands=None):
             state.update(lit=current > 0.0005, currentMA=round(current * 1000, 3))
             if current > 0.025:
                 diagnostic('error', 'LED current exceeds 25 mA. Add or increase a series resistor.', c['id'])
+            elif a is None and k is not None and waits_for_code(c['id']):
+                # Wired right: the long leg reaches a board pin through a resistor, and that pin is just off for now.
+                diagnostic('info', 'LED is off until your code turns its pin on.', c['id'])
             elif a is None or k is None:
                 diagnostic('warning', 'LED needs a complete powered path through a resistor.', c['id'])
             elif a - k < -0.5:

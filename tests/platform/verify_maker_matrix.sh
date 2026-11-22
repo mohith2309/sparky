@@ -26,6 +26,9 @@ for arch in ${MAKER_TEST_ARCHES:-arm64 x86_64}; do
         cad=OpenCascade
         if [ "$ARCH/$VERSION" = arm64/3.10 ]; then cad="basic geometry"; fi
         grep "^Maker .*CAD: $cad | physics: MuJoCo .*hardware step: ok.*polygon added: True" "/evidence/$ARCH-$VERSION.log"
+        # The AI helper resolves its own dependencies per Python (app/ai-runtime/<version>).
+        ./sparky selfcheck >"/evidence/$ARCH-$VERSION-app.log" 2>&1 || true
+        grep -o "anthropic 1.13.0" "/evidence/$ARCH-$VERSION-app.log"
       '; then
       echo "PASS $arch / $version"
     else

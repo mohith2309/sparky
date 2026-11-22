@@ -525,10 +525,11 @@ def validate_project(data):
         raise ProjectError('Project extensions must be an object.')
     from .animation import validate_animation
     from .rover import validate_rover
-    from .workflow import validate_plan
+    from .workflow import validate_build_day, validate_plan
     validate_animation(data)
     validate_rover(data)
     validate_plan(data)
+    validate_build_day(data)
     return data
 
 
@@ -539,6 +540,12 @@ class MakerProject:
         self.path = None
         self._undo = []
         self._redo = []
+        self.saved_revision = self.data['revision']
+
+    def fresh_start(self):
+        """Nothing to undo and nothing unsaved: a project that was just made, not one being worked on."""
+        self._undo.clear()
+        self._redo.clear()
         self.saved_revision = self.data['revision']
 
     @property
@@ -579,7 +586,8 @@ class MakerProject:
         self.data = candidate
         return True
 
-    def save(self, path=None):
+    def save(self, path=None, snapshot=True):
+        """Write the project. With snapshot, the file it replaces is kept in the history folder beside it."""
         from ..ide.projects import atomic_write
         target = Path(path or self.path or '')
         if not path and not self.path:
@@ -588,7 +596,7 @@ class MakerProject:
             raise ProjectError('Save to a regular file, not a shortcut.')
         validate_project(self.data)
         content = json.dumps(self.data, indent=2, ensure_ascii=False, allow_nan=False) + '\n'
-        if target.exists():
+        if snapshot and target.exists():
             previous = target.read_text(encoding='utf-8')
             if len(previous.encode()) > MAX_BYTES:
                 raise ProjectError('Existing file is too large to snapshot safely.')

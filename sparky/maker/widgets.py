@@ -6,7 +6,7 @@ from PyQt6.QtCore import (QEasingCurve, QPoint, QPointF, QRect, QRectF, QSize, Q
 from PyQt6.QtGui import (QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen, QPolygonF, QSyntaxHighlighter,
                          QTextCharFormat, QTextCursor, QTextFormat)
 from PyQt6.QtWidgets import (QAbstractButton, QAbstractSpinBox, QDoubleSpinBox, QFrame, QHBoxLayout, QLabel, QPlainTextEdit,
-                             QSizePolicy, QStyle, QStyledItemDelegate, QTextEdit, QToolButton, QVBoxLayout, QWidget)
+                             QPushButton, QSizePolicy, QStyle, QStyledItemDelegate, QTextEdit, QToolButton, QVBoxLayout, QWidget)
 
 from ..ide.design import CODE_FONTS, UI_FONTS, _mix, is_dark
 from .icons import pixmap, icon
@@ -58,6 +58,7 @@ class StageButton(QAbstractButton):
         self.state, self.summary, self.on_path = 'todo', '', True
         self.colors, self.color, self.scale = None, '#888888', 1
         self.last = False
+        self.image = None
         self.setCheckable(True)
         self.setAutoExclusive(True)
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
@@ -67,15 +68,34 @@ class StageButton(QAbstractButton):
         self.setToolTip(f'{title} (Ctrl+{number})')
 
     def sizeHint(self):
-        return QSize(round(128 * self.scale), round(54 * self.scale))
+        return QSize(round(128 * self.scale), round(64 * self.scale))
 
     def minimumSizeHint(self):
-        return QSize(round(96 * self.scale), round(54 * self.scale))
+        return QSize(round(96 * self.scale), round(64 * self.scale))
 
     def set_status(self, status):
         self.state, self.summary, self.on_path = status['state'], status['summary'], status['onPath']
         self.setAccessibleName(f'{self.title}: {self.summary}')
         self.update()
+
+    def _paint_picture(self, painter, rect, quiet):
+        """Spark doing this stage, with a small badge for how it is going."""
+        s, p = self.scale, self.colors
+        size = 44 * s
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        painter.setOpacity(.38 if quiet else 1)
+        fit = min(size / self.image.width(), size / self.image.height())
+        width, height = self.image.width() * fit, self.image.height() * fit
+        painter.drawPixmap(QRectF(rect.left() + 2 * s + (size - width) / 2, self.height() / 2 - height / 2, width, height), self.image, QRectF(self.image.rect()))
+        painter.setOpacity(1)
+        badge = QPointF(rect.left() + 2 * s + size - 6 * s, self.height() / 2 + size / 2 - 7 * s)
+        if self.state in ('done', 'problem'):
+            tone = self.color if self.state == 'done' else p['danger']
+            painter.setPen(QPen(QColor(p['surface']), 1.6))
+            painter.setBrush(QColor(tone))
+            painter.drawEllipse(badge, 8 * s, 8 * s)
+            mark = pixmap('check' if self.state == 'done' else 'warning', ink_on(tone), round(10 * s), 2.0, 3)
+            painter.drawPixmap(QPointF(badge.x() - mark.width() / 4, badge.y() - mark.height() / 4), mark)
 
     def paintEvent(self, _event):
         p, s = self.colors, self.scale
@@ -83,7 +103,7 @@ class StageButton(QAbstractButton):
             return
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        rect = QRectF(self.rect()).adjusted(2 * s, 5 * s, -2 * s, -5 * s)
+        rect = QRectF(self.rect()).adjusted(2 * s, 4 * s, -2 * s, -4 * s)
         color = QColor(self.color)
         if self.isChecked():
             painter.setPen(Qt.PenStyle.NoPen)
@@ -101,7 +121,12 @@ class StageButton(QAbstractButton):
         centre = QPointF(rect.left() + 9 * s + radius, self.height() / 2)
         quiet = self.state == 'skip'
         painter.setPen(Qt.PenStyle.NoPen)
-        if self.state == 'done':
+        if self.image is not None and not self.image.isNull():
+            self._paint_picture(painter, rect, quiet)
+            radius = 20 * s
+            centre = QPointF(rect.left() + 4 * s + radius, self.height() / 2)
+            glyph = None
+        elif self.state == 'done':
             painter.setBrush(color)
             painter.drawEllipse(centre, radius, radius)
             glyph = pixmap('check', ink_on(self.color), round(14 * s), 2.0, 3)
@@ -119,7 +144,8 @@ class StageButton(QAbstractButton):
             painter.drawEllipse(centre, radius - 1, radius - 1)
             tone = p['faint'] if quiet else self.color if self.isChecked() or self.state == 'active' else p['muted']
             glyph = pixmap(STAGE_ICONS[self.key], tone, round(15 * s), 2.0, 2)
-        painter.drawPixmap(QPointF(centre.x() - glyph.width() / 4, centre.y() - glyph.height() / 4), glyph)
+        if glyph is not None:
+            painter.drawPixmap(QPointF(centre.x() - glyph.width() / 4, centre.y() - glyph.height() / 4), glyph)
         left = centre.x() + radius + 8 * s
         chevron = 0 if self.last else 12 * s
         width = rect.right() - left - chevron - 2 * s
@@ -152,7 +178,7 @@ class PathBar(QFrame):
         self.buttons = {}
         for number, (key, title) in enumerate(stages, 1):
             item = StageButton(key, title, number)
-            item.clicked.connect(lambda _checked=False, k=key: self.chosen.emit(k))
+            item.toggled.connect(lambda checked, k=key: checked and self.chosen.emit(k))
             layout.addWidget(item, 1)
             self.buttons[key] = item
         item.last = True
@@ -160,20 +186,56 @@ class PathBar(QFrame):
         self.none = StageButton('plan', '', 0)
         self.none.setParent(self)
         self.none.hide()
+        # Only this project's stages show. The rest wait behind More, so the path never lies about what is needed.
+        end = QVBoxLayout()
+        end.setContentsMargins(8, 0, 4, 0)
+        end.setSpacing(3)
+        self.count = QLabel()
+        self.count.setObjectName('MakerPathCount')
+        self.count.setAlignment(Qt.AlignmentFlag.AlignRight)
+        end.addWidget(self.count)
+        self.more = QPushButton('More')
+        self.more.setObjectName('MakerChip')
+        self.more.setCheckable(True)
+        self.more.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.more.setAccessibleName('Show the stages this project does not need')
+        self.more.toggled.connect(lambda _on: self.set_statuses(self.statuses))
+        end.addWidget(self.more, 0, Qt.AlignmentFlag.AlignRight)
+        layout.addLayout(end)
+        self.statuses = []
 
     def set_colors(self, palette, scale):
         colors = stage_colors(palette)
         for key, item in self.buttons.items():
             item.colors, item.color, item.scale = palette, colors[key], scale
             item.update()
-        self.setFixedHeight(round(56 * scale))
+        self.setFixedHeight(round(66 * scale))
 
     def set_statuses(self, statuses):
+        self.statuses = statuses
+        shown = []
         for status in statuses:
-            self.buttons[status['id']].set_status(status)
+            button = self.buttons[status['id']]
+            button.set_status(status)
+            visible = status['onPath'] or self.more.isChecked()
+            button.setVisible(visible)
+            button.last = False
+            if visible:
+                shown.append(button)
+        if shown:
+            shown[-1].last = True
+        on_path = [s for s in statuses if s['onPath']]
+        done = sum(1 for s in on_path if s['state'] == 'done')
+        self.count.setText(f'All {len(on_path)} done' if on_path and done == len(on_path) else f'{done} of {len(on_path)} done')
+        hidden = len(statuses) - len(on_path)
+        self.more.setVisible(hidden > 0)
+        self.more.setText('Fewer' if self.more.isChecked() else f'More ({hidden})')
 
     def select(self, key):
-        (self.buttons.get(key) or self.none).setChecked(True)
+        target = self.buttons.get(key) or self.none
+        target.blockSignals(True)
+        target.setChecked(True)
+        target.blockSignals(False)
 
 
 class Toast(QLabel):
@@ -217,6 +279,10 @@ class Spotlight(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.hide()
         self.target, self.color, self.phase = QRectF(), QColor('#3f7fbf'), 0.0
+        self.followed = None
+        self.tracker = QTimer(self)
+        self.tracker.setInterval(150)
+        self.tracker.timeout.connect(self._track)
         self.animation = QVariantAnimation(self)
         self.animation.setStartValue(0.0)
         self.animation.setEndValue(1.0)
@@ -224,7 +290,7 @@ class Spotlight(QWidget):
         self.animation.setLoopCount(3)
         self.animation.setEasingCurve(QEasingCurve.Type.OutQuart)
         self.animation.valueChanged.connect(self._tick)
-        self.animation.finished.connect(self.hide)
+        self.animation.finished.connect(lambda: self.followed is None and self.hide())
         self.hold = QTimer(self)
         self.hold.setSingleShot(True)
         self.hold.timeout.connect(self.hide)
@@ -233,7 +299,41 @@ class Spotlight(QWidget):
         self.phase = value
         self.update()
 
+    def follow(self, widget, color, still=False):
+        """Keep a ring on one control until the step is done, wherever the window goes."""
+        self.followed, self.color = widget, QColor(color)
+        self.animation.stop()
+        self.animation.setLoopCount(1 if still else -1)
+        self.animation.setDuration(1500)
+        self._track()
+        if not still:
+            self.animation.start()
+        self.tracker.start()
+
+    def stop_following(self):
+        self.followed = None
+        self.tracker.stop()
+        self.animation.stop()
+        self.hide()
+
+    def _track(self):
+        widget, root = self.followed, self.parentWidget()
+        if widget is None:
+            return
+        if not widget.isVisible():
+            self.hide()
+            return
+        self.setGeometry(root.rect())
+        self.target = QRectF(QRect(widget.mapTo(root, QPoint(0, 0)), widget.size())).adjusted(-3, -3, 3, 3)
+        self.raise_()
+        self.show()
+        self.update()
+
     def show_on(self, widget, color, still=False):
+        self.followed = None
+        self.tracker.stop()
+        self.animation.setLoopCount(3)
+        self.animation.setDuration(1100)
         root = self.parentWidget()
         self.setGeometry(root.rect())
         self.target = QRectF(QRect(widget.mapTo(root, QPoint(0, 0)), widget.size())).adjusted(-3, -3, 3, 3)
@@ -290,8 +390,15 @@ class Ribbon(QFrame):
         self.row.setSpacing(0)
         self.tools = []
         self.scale = 1
+        self.groups = []
+        self.show_more = False
 
-    def group(self, title, tools):
+    def group(self, title, tools, more=False):
+        """A named set of tools. Groups marked more stay hidden until More tools is opened."""
+        holder = QWidget()
+        outer = QHBoxLayout(holder)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
         box = QVBoxLayout()
         box.setContentsMargins(0, 0, 0, 0)
         box.setSpacing(0)
@@ -309,10 +416,19 @@ class Ribbon(QFrame):
             rule = QFrame()
             rule.setObjectName('MakerRule')
             rule.setFixedWidth(1)
-            self.row.addSpacing(7)
-            self.row.addWidget(rule)
-            self.row.addSpacing(7)
-        self.row.addLayout(box)
+            outer.addSpacing(7)
+            outer.addWidget(rule)
+            outer.addSpacing(7)
+        outer.addLayout(box)
+        self.row.addWidget(holder)
+        self.groups.append((holder, tools, more))
+        holder.setVisible(not more or self.show_more)
+
+    def set_more(self, shown):
+        self.show_more = shown
+        for holder, _tools, more in self.groups:
+            holder.setVisible(not more or shown)
+        self.fit()
 
     def tail(self, widget):
         self.row.addStretch(1)
@@ -323,12 +439,16 @@ class Ribbon(QFrame):
         self.fit()
 
     def fit(self):
-        wide = sum(58 * self.scale for _ in self.tools) + 120 < self.width()
+        shown = [tool for _holder, tools, more in self.groups if not more or self.show_more for tool in tools]
+        wide = sum(58 * self.scale for _ in shown) + 200 < self.width()
         style = Qt.ToolButtonStyle.ToolButtonTextUnderIcon if wide else Qt.ToolButtonStyle.ToolButtonIconOnly
-        size = QSize(round(58 * self.scale), round(46 * self.scale)) if wide else QSize(round(38 * self.scale), round(36 * self.scale))
         for tool in self.tools:
             tool.setToolButtonStyle(style)
-            tool.setFixedSize(size)
+            if wide:   # As wide as its words, so "Draw a shape" is never cut short.
+                words = tool.fontMetrics().horizontalAdvance(tool.text()) + round(16 * self.scale)
+                tool.setFixedSize(max(round(58 * self.scale), words), round(46 * self.scale))
+            else:
+                tool.setFixedSize(round(38 * self.scale), round(36 * self.scale))
 
 
 class Number(QDoubleSpinBox):
@@ -521,6 +641,114 @@ class ChoiceTile(QAbstractButton):
         painter.end()
 
 
+class KindTile(QAbstractButton):
+    """What will you make? One big picture tile per kind of project, with its level and time."""
+
+    def __init__(self, title, detail, meta, image=None):
+        super().__init__()
+        self.title, self.detail, self.meta, self.image = title, detail, meta, image
+        self.colors, self.scale, self.ring = None, 1, False
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setAccessibleName(f'{title}. {detail} {" · ".join(meta)}')
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+    def sizeHint(self):
+        return QSize(round(220 * self.scale), round(246 * self.scale))
+
+    def minimumSizeHint(self):
+        return QSize(round(150 * self.scale), round(246 * self.scale))
+
+    def paintEvent(self, _event):
+        p, s = self.colors, self.scale
+        if not p:
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        rect = QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5)
+        lit = self.underMouse() or self.hasFocus() or self.ring
+        painter.setBrush(QColor(p['surface']))
+        painter.setPen(QPen(QColor(p['accent'] if self.ring else p['focus'] if self.hasFocus() else p['faint'] if lit else p['border']),
+                            2 if lit else 1))
+        painter.drawRoundedRect(rect, 16 * s, 16 * s)
+        well = QRectF(rect.left() + 12 * s, rect.top() + 12 * s, rect.width() - 24 * s, 118 * s)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(p['surface2']))
+        painter.drawRoundedRect(well, 11 * s, 11 * s)
+        if self.image is not None and not self.image.isNull():
+            fit = min((well.width() - 16 * s) / self.image.width(), (well.height() - 12 * s) / self.image.height())
+            w, h = self.image.width() * fit, self.image.height() * fit
+            painter.drawPixmap(QRectF(well.center().x() - w / 2, well.center().y() - h / 2, w, h), self.image, QRectF(self.image.rect()))
+        left, width = rect.left() + 14 * s, rect.width() - 28 * s
+        top = well.bottom() + 12 * s
+        painter.setFont(ui_font(16 * s, QFont.Weight.ExtraBold))
+        painter.setPen(QColor(p['text']))
+        painter.drawText(QRectF(left, top, width, 22 * s), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                         QFontMetrics(ui_font(16 * s, QFont.Weight.ExtraBold)).elidedText(self.title, Qt.TextElideMode.ElideRight, int(width)))
+        painter.setFont(ui_font(13 * s))
+        painter.setPen(QColor(p['muted']))
+        painter.drawText(QRectF(left, top + 24 * s, width, 36 * s), int(Qt.AlignmentFlag.AlignLeft) | int(Qt.TextFlag.TextWordWrap), self.detail)
+        x, y = left, rect.bottom() - 34 * s
+        chip_font = ui_font(11 * s, QFont.Weight.Bold)
+        painter.setFont(chip_font)
+        for word in self.meta:
+            w = QFontMetrics(chip_font).horizontalAdvance(word) + 16 * s
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(p['surface2']))
+            painter.drawRoundedRect(QRectF(x, y, w, 22 * s), 11 * s, 11 * s)
+            painter.setPen(QColor(p['muted']))
+            painter.drawText(QRectF(x, y, w, 22 * s), Qt.AlignmentFlag.AlignCenter, word)
+            x += w + 6 * s
+        painter.end()
+
+
+class PartCard(QAbstractButton):
+    """A part you can add: its picture, its name and what it does, in plain words."""
+
+    def __init__(self, title, detail, image):
+        super().__init__()
+        self.title, self.detail, self.image = title, detail, image
+        self.colors, self.scale = None, 1
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.setAccessibleName('Add ' + title)
+        self.setAccessibleDescription(detail)
+        self.setToolTip(detail)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+    def sizeHint(self):
+        return QSize(round(250 * self.scale), round(84 * self.scale))
+
+    def paintEvent(self, _event):
+        p, s = self.colors, self.scale
+        if not p:
+            return
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        rect = QRectF(self.rect()).adjusted(1, 1, -1, -1)
+        hot = self.underMouse() or self.hasFocus()
+        painter.setBrush(QColor(p['surface2'] if self.underMouse() else p['surface']))
+        painter.setPen(QPen(QColor(p['accent'] if hot else p['line']), 1.4 if hot else 1))
+        painter.drawRoundedRect(rect, 11 * s, 11 * s)
+        size = 66 * s
+        if self.image is not None and not self.image.isNull():
+            fit = min(size / self.image.width(), size / self.image.height())
+            width, height = self.image.width() * fit, self.image.height() * fit
+            painter.drawPixmap(QRectF(rect.left() + 8 * s + (size - width) / 2, rect.center().y() - height / 2, width, height), self.image, QRectF(self.image.rect()))
+        left = rect.left() + size + 18 * s
+        painter.setFont(ui_font(14 * s, QFont.Weight.Bold))
+        painter.setPen(QColor(p['text']))
+        painter.drawText(QRectF(left, rect.top() + 11 * s, rect.width() - size - 26 * s, 20 * s), Qt.AlignmentFlag.AlignVCenter, self.title)
+        painter.setFont(ui_font(12 * s))
+        painter.setPen(QColor(p['muted']))
+        painter.drawText(QRectF(left, rect.top() + 33 * s, rect.width() - size - 26 * s, rect.height() - 38 * s), int(Qt.TextFlag.TextWordWrap), self.detail)
+        painter.end()
+
+
 class HardwareHighlighter(QSyntaxHighlighter):
     WORDS = re.compile(r'\b(read analog|read distance|into|write|servo|pwm|set|to|if|else|end)\b')
     VALUES = re.compile(r'\b(high|low|[AD]\d+)\b')
@@ -661,7 +889,8 @@ class KeyTimeline(QWidget):
         return QSize(500, self._height())
 
     def _height(self):
-        return round((26 + 28 * max(1, len(self.tracks)) + 6) * self.scale)
+        # One big bar you can drag: rows are tall enough to grab with a finger or a shaky mouse.
+        return round((30 + 44 * max(2, len(self.tracks)) + 8) * self.scale)
 
     def _left(self):
         return 112 * self.scale
@@ -674,7 +903,7 @@ class KeyTimeline(QWidget):
         return max(0.0, min(self.duration, (x - self._left()) / span * self.duration))
 
     def _row_y(self, row):
-        return (26 + 28 * row + 14) * self.scale
+        return (30 + 44 * row + 22) * self.scale
 
     def set_data(self, tracks, names, duration):
         self.tracks, self.names, self.duration = tracks, names, duration or 1
@@ -720,7 +949,7 @@ class KeyTimeline(QWidget):
         if not self.tracks:
             painter.setFont(ui_font(12 * s))
             painter.setPen(QColor(p['muted']))
-            painter.drawText(QRectF(left, top, self.width() - left, 28 * s), Qt.AlignmentFlag.AlignVCenter, 'Choose a hinge and press Animate this hinge.')
+            painter.drawText(QRectF(left, top, self.width() - left, 44 * s), Qt.AlignmentFlag.AlignVCenter, 'Swing a hinge and press Save this pose. Your poses show here.')
         for t, track in enumerate(self.tracks):
             y = self._row_y(t)
             painter.setPen(QPen(QColor(p['border']), 1))
@@ -791,7 +1020,7 @@ class KeyTimeline(QWidget):
         point = event.position()
         if self._key_at(point):
             return
-        row = int((point.y() / self.scale - 26) // 28)
+        row = int((point.y() / self.scale - 30) // 44)
         if 0 <= row < len(self.tracks):
             self.key_added.emit(row, round(self._seconds(point.x()), 2))
         self._drag = None

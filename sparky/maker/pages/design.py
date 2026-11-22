@@ -1,13 +1,14 @@
 """Design: the CAD page. Tools along the top, history on the left, the model in the middle and
 one inspector on the right, which also hosts every running command with a live preview."""
 from copy import deepcopy
+import math
 
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import (QColorDialog, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+from PyQt6.QtWidgets import (QColorDialog, QComboBox, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                              QListWidgetItem, QMenu, QPushButton, QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
-from ..geometry import GeometryEngine, kernel_available
+from ..geometry import GeometryEngine, kernel_available, rotate
 from ..icons import SOLID_ICONS
 from ..measurement import clearance
 from ..project import MakerProject, ProjectError, identifier
@@ -17,12 +18,24 @@ from ..viewport import OrbitViewport
 from ..widgets import HistoryDelegate, Ribbon, ToolButton, Vec3
 from .common import art, button, form_layout, number_box, section, side_panel, three_split, wrap
 
-VERBS = {'extrude': 'extruded', 'revolve': 'revolved', 'union': 'joined', 'cut': 'cut', 'intersect': 'intersected',
+VERBS = {'extrude': 'from a drawing', 'revolve': 'revolved', 'union': 'joined', 'cut': 'cut', 'intersect': 'intersected',
          'fillet': 'rounded', 'chamfer': 'bevelled', 'shell': 'hollowed', 'pattern': 'patterned', 'mirror': 'mirrored', 'import': 'imported'}
 COMMANDS = {'fillet': ('Round edges', 'Round'), 'chamfer': ('Bevel edges', 'Bevel'), 'shell': ('Hollow out', 'Hollow'), 'hole': ('Drill a hole', 'Drill'),
             'pattern': ('Pattern', 'Make copies'), 'mirror': ('Mirror', 'Mirror'), 'union': ('Join', 'Join'), 'cut': ('Cut', 'Cut'),
             'intersect': ('Keep the overlap', 'Keep overlap'), 'gap': ('Measure the gap', 'Measure')}
 EDGE_CHOICES = [('All edges', 'all'), ('Upright edges', 'vertical'), ('Top edges', 'top'), ('Bottom edges', 'bottom')]
+
+
+SHAPES = (('box', 'Box', 'A block. Drag its handles to size it.', 'rectangle'),
+          ('cylinder', 'Cylinder', 'A round post or wheel.', 'circle'),
+          ('sphere', 'Sphere', 'A ball.', 'sphere'),
+          ('cone', 'Cone', 'A cone standing on its base.', 'cone'),
+          ('tube', 'Tube', 'A hollow pipe.', 'tube'),
+          ('wedge', 'Wedge', 'A ramp.', 'wedge'),
+          ('polygon', 'Polygon', 'A shape with 3 to 12 equal sides.', 'polygon'))
+SHAPE_NAMES = {'rectangle': 'Box', 'circle': 'Cylinder', 'polygon': 'Polygon', 'sphere': 'Sphere', 'cone': 'Cone', 'tube': 'Tube', 'wedge': 'Wedge'}
+PART_COLORS = ('#d97757', '#4f8fce', '#6fa35a', '#e0b13c', '#8d6fd1', '#3fa7a0', '#d65f8a')
+QUARTER = math.tan(math.pi / 8)     # the bulge of a quarter circle
 
 
 class DesignPage:
@@ -36,24 +49,27 @@ class DesignPage:
             return widget
 
         ribbon = self.ribbon = Ribbon()
-        box = tool('box', 'Box', 'A rectangle sketch extruded into a block.', lambda: self.add_shape('rectangle'))
-        self.focus_targets['tool-box'] = box
-        ribbon.group('CREATE', [box,
-                                tool('cylinder', 'Cylinder', 'A circle sketch extruded into a cylinder.', lambda: self.add_shape('circle')),
-                                tool('polygon', 'Polygon', 'A regular polygon, 3 to 12 sides, extruded.', lambda: self.add_shape('polygon')),
-                                tool('outline', 'Sketch', 'Draw any outline, then extrude it or revolve it.', self.draw_outline),
-                                tool('import', 'Import', 'Bring in an STL or STEP file from another program.', self.import_part)])
-        ribbon.group('SHAPE', [tool('round', 'Round', 'Fillet: round the edges of the selected part.', lambda: self.start_feature('fillet'), True),
-                               tool('bevel', 'Bevel', 'Chamfer: cut the edges of the selected part at 45°.', lambda: self.start_feature('chamfer'), True),
-                               tool('hollow', 'Hollow', 'Shell: hollow the selected part, open at its top or bottom.', lambda: self.start_feature('shell'), True),
-                               tool('hole', 'Hole', 'Drill a round hole down into the selected part.', lambda: self.start_feature('hole'), True)])
-        ribbon.group('REPEAT', [tool('pattern', 'Pattern', 'Copy the selected part in a row or around an axis.', lambda: self.start_feature('pattern'), True),
-                                tool('mirror', 'Mirror', 'Reflect the selected part across a plane, keeping both halves.', lambda: self.start_feature('mirror'), True)])
-        ribbon.group('COMBINE', [tool('join', 'Join', 'Join two parts into one.', lambda: self.start_feature('union'), True),
-                                 tool('cut', 'Cut', 'Cut one part out of another.', lambda: self.start_feature('cut'), True),
-                                 tool('intersect', 'Overlap', 'Keep only where two parts overlap.', lambda: self.start_feature('intersect'), True)])
-        ribbon.group('CHECK', [tool('gap', 'Gap', 'Measure the gap between two parts.', lambda: self.start_feature('gap'))])
-        export = ToolButton('export', 'Export', 'Export parts for printing or engineering.')
+        # Starter tools first. Everything else is one click away under More tools, and stays open once opened.
+        ribbon.group('START HERE', [tool('outline', 'Draw a shape', 'Draw any outline, then push it out or spin it round. Also called a sketch.', self.draw_outline),
+                                    tool('color', 'Colour', 'Change the colour of the selected part.', self.choose_part_color),
+                                    tool('hole', 'Hole', 'Drill a round hole down into the selected part.', lambda: self.start_feature('hole'), True),
+                                    tool('join', 'Join', 'Join two parts into one. Also called a union.', lambda: self.start_feature('union'), True)])
+        self.more_tools = tool('more', 'More tools', 'Show every tool: round, slant, hollow, copies, mirror, cut out and more.', self.toggle_more_tools)
+        self.more_tools.setCheckable(True)
+        ribbon.group('', [self.more_tools])
+        ribbon.group('SHAPE', [tool('round', 'Round', 'Round the edges of the selected part. Also called a fillet.', lambda: self.start_feature('fillet'), True),
+                               tool('bevel', 'Slant', 'Cut the edges of the selected part at a slant. Also called a bevel or chamfer.', lambda: self.start_feature('chamfer'), True),
+                               tool('hollow', 'Hollow', 'Make the selected part hollow, open at its top or bottom. Also called a shell.', lambda: self.start_feature('shell'), True)], True)
+        ribbon.group('REPEAT', [tool('pattern', 'Copies', 'Copy the selected part in a row or round in a circle. Also called a pattern.', lambda: self.start_feature('pattern'), True),
+                                tool('mirror', 'Mirror', 'Reflect the selected part across a plane, keeping both halves.', lambda: self.start_feature('mirror'), True)], True)
+        ribbon.group('COMBINE', [tool('cut', 'Cut out', 'Cut one part out of another. Also called subtract.', lambda: self.start_feature('cut'), True),
+                                 tool('intersect', 'Keep overlap', 'Keep only where two parts overlap. Also called intersect.', lambda: self.start_feature('intersect'), True)], True)
+        ribbon.group('CHECK', [tool('gap', 'Measure', 'Measure the gap between two parts. Also called clearance.', lambda: self.start_feature('gap')),
+                               tool('import', 'Import', 'Bring in an STL or STEP file from another program.', self.import_part)], True)
+        opened = self.settings().value('maker/moreTools', 'false') == 'true'
+        self.more_tools.setChecked(opened)
+        ribbon.set_more(opened)
+        export = ToolButton('export', 'Make files', 'Save parts for a 3D printer or another CAD app. Also called export.')
         self.tinted_tools.append(export)
         menu = QMenu(self)
         menu.addAction('This part (STL, 3MF or STEP)…', self.export_part)
@@ -63,10 +79,21 @@ class DesignPage:
         ribbon.tail(export)
 
         left = QVBoxLayout()
-        left.addWidget(section('HISTORY', False))
+        left.addWidget(section('SHAPES', False))
+        shapes = QGridLayout()
+        shapes.setSpacing(2)
+        for index, (glyph, label, tip, kind) in enumerate(SHAPES):
+            item = tool(glyph, label, tip, lambda k=kind: self.add_shape(k))
+            item.setFixedSize(62, 54)
+            shapes.addWidget(item, index // 3, index % 3)
+            self.focus_targets['tool-' + glyph] = item
+        left.addLayout(shapes)
+        left.addWidget(section('MY PARTS'))
         self.parts = QListWidget()
         self.parts.setAccessibleName('Feature tree: parts and the features built from them')
         self.parts.setMouseTracking(True)
+        self.parts.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.parts.setTextElideMode(Qt.TextElideMode.ElideRight)
         self.history_delegate = HistoryDelegate(self.parts)
         self.parts.setItemDelegate(self.history_delegate)
         self.parts.currentRowChanged.connect(self.select_part)
@@ -87,8 +114,34 @@ class DesignPage:
 
         self.viewport = OrbitViewport()
         self.viewport.empty_image = art('empty-design.png')
+        self.focus_targets['design-view'] = self.viewport
+        self.viewport.editable = True
+        self.viewport.hint_text = 'Drag a part to move it. Drag empty space to turn the view. Scroll to zoom.'
         self.viewport.selected.connect(self.select_part_id)
+        self.viewport.part_moved.connect(self.move_part)
+        self.viewport.part_sizing.connect(self.size_part)
+        self.viewport.part_turned.connect(self.turn_part)
+        self.viewport.delete_pressed.connect(self.delete_part)
         self.viewport.pick_changed.connect(self.edge_pick_changed)
+        row = QWidget(self.viewport)
+        row.setObjectName('MakerViewTools')
+        line = QHBoxLayout(row)
+        line.setContentsMargins(4, 4, 4, 4)
+        line.setSpacing(4)
+        self.size_helpers = {}
+        for key, label, tip in (('coin', 'Show a coin', 'Put a 23 mm coin beside your model, to see how big it really is.'),
+                                ('bed', 'Printer bed', 'Show a 180 mm printer bed on the floor, to see if it fits before you print.')):
+            chip = QPushButton(label)
+            chip.setObjectName('MakerChip')
+            chip.setCheckable(True)
+            chip.setToolTip(tip)
+            chip.setAccessibleName(tip)
+            chip.setChecked(self.settings().value(f'maker/helper-{key}', 'false') == 'true')
+            chip.toggled.connect(lambda on, k=key: self.toggle_helper(k, on))
+            line.addWidget(chip)
+            self.size_helpers[key] = chip
+        self.viewport.helpers = {k for k, chip in self.size_helpers.items() if chip.isChecked()}
+        self.viewport.bottom_row = row
         self.design_center = QStackedWidget()
         self.design_center.addWidget(self.viewport)
         self.design_center.addWidget(self.sketcher.canvas)
@@ -131,10 +184,10 @@ class DesignPage:
         self.part_color.setAccessibleName('Part colour')
         self.part_color.clicked.connect(self.choose_part_color)
         head.addWidget(self.part_color)
+        body.insertWidget(0, section('THIS PART', False))
         body.addLayout(head)
         self.measurement = text('', 'MakerMono')
         self.measurement.setMinimumHeight(34)
-        body.addWidget(self.measurement)
         self.size_title = section('SIZE')
         body.addWidget(self.size_title)
         self.dimensions = {key: number_box(value, 0.01, 10000) for key, value in [('width', 60), ('height', 40), ('radius', 20)]}
@@ -152,6 +205,19 @@ class DesignPage:
         self.feature_form = form_layout()
         body.addLayout(self.feature_form)
         self.feature_fields = {}
+        self.exact_button = QPushButton('Exact numbers  ▸')
+        self.exact_button.setObjectName('MakerQuiet')
+        self.exact_button.setCheckable(True)
+        self.exact_button.setAccessibleName('Show exact numbers: move, turn, keep this size, size and volume')
+        self.exact_button.toggled.connect(self.toggle_exact)
+        body.addWidget(self.exact_button)
+        self.exact_box = QWidget()
+        exact = QVBoxLayout(self.exact_box)
+        exact.setContentsMargins(0, 0, 0, 0)
+        exact.setSpacing(8)
+        body.addWidget(self.exact_box)
+        body = exact
+        body.addWidget(self.measurement)
         body.addWidget(section('PLACE'))
         place = form_layout()
         self.position_field, self.rotation_field = Vec3(label='Position'), Vec3(-360, 360, label='Rotation')
@@ -161,7 +227,7 @@ class DesignPage:
         self.position_field.changed.connect(self.inspector_changed)
         self.rotation_field.changed.connect(self.inspector_changed)
         body.addLayout(place)
-        self.rule_title = section('LOCK A SIZE')
+        self.rule_title = section('KEEP THIS SIZE')
         body.addWidget(self.rule_title)
         rule = QHBoxLayout()
         self.constraint_property = QComboBox()
@@ -172,11 +238,19 @@ class DesignPage:
         rule.addWidget(self.constraint_property, 1)
         rule.addWidget(self.constraint_value, 1)
         body.addLayout(rule)
-        self.constraint_button = button('Lock this size', self.add_constraint)
+        self.constraint_button = button('Keep this size', self.add_constraint)
         body.addWidget(self.constraint_button)
         right.addWidget(self.inspector_body)
         right.addStretch(1)
+        opened = self.settings().value('maker/exactNumbers', 'false') == 'true'
+        self.exact_button.setChecked(opened)
+        self.exact_box.setVisible(opened)
         return side_panel(right)
+
+    def toggle_exact(self, opened):
+        self.exact_box.setVisible(opened)
+        self.exact_button.setText('Exact numbers  ▾' if opened else 'Exact numbers  ▸')
+        self.settings().setValue('maker/exactNumbers', 'true' if opened else 'false')
 
     def _command_panel(self):
         layout = QVBoxLayout()
@@ -258,6 +332,9 @@ class DesignPage:
         lockable = solid['operation'] == 'extrude' and not profile
         for widget in (self.rule_title, self.constraint_property, self.constraint_value, self.constraint_button):
             widget.setVisible(lockable)
+        plain = solid['operation'] == 'extrude' and not profile
+        self.viewport.sizable = plain and next(s for s in self.project.data['sketches'] if s['id'] == solid['sketchId'])['plane'] == 'XY'
+        self.viewport.part_axes = tuple(rotate(e, solid['rotation']) for e in ((1, 0, 0), (0, 1, 0), (0, 0, 1))) if any(solid['rotation']) else None
         self._fill_feature_fields(solid)
         self.position_field.set_values(solid['position'])
         self.rotation_field.set_values(solid['rotation'])
@@ -270,7 +347,7 @@ class DesignPage:
                 volume = f'{self.geometry.volume(solid["id"]):,.1f} mm³'
             except ValueError:
                 volume = 'needs the CAD engine'
-            self.measurement.setText('Bounds: ' + ' × '.join(f'{b-a:.1f}' for a, b in bounds) + ' mm\nVolume: ' + volume)
+            self.measurement.setText('Size: ' + ' × '.join(f'{b-a:.1f}' for a, b in bounds) + ' mm\nVolume: ' + volume)
         else:
             self.measurement.clear()
 
@@ -323,13 +400,96 @@ class DesignPage:
         if not self._loading_part and not self._refreshing:
             self.apply_dimensions()
 
+    def free_spot(self, width):
+        """Beside what is already on the bench, never inside it. Returns the new part's centre X."""
+        meshes = self.geometry.visible_meshes() if self.geometry else []
+        if not meshes:
+            return 0
+        return max(m.bounds()[0][1] for m in meshes) + 10 + width / 2
+
     def add_shape(self, kind):
+        def build(project):
+            count = sum(1 for s in project.data['solids'] if s['name'].startswith(SHAPE_NAMES[kind])) + 1
+            spot, lift = self.free_spot(40), 0
+            if kind == 'rectangle':
+                part_id = project.add_sketch('rectangle', width=40, height=40, depth=20)
+            elif kind == 'circle':
+                part_id = project.add_sketch('circle', radius=20, depth=30)
+            elif kind == 'polygon':
+                part_id = project.add_sketch('polygon', radius=20, depth=20)
+            elif kind == 'sphere':
+                part_id, lift = project.add_profile([[0, -20], [0, 20], [20, 0]], 'XZ', revolve={'angle': 360, 'axis': 'Y'}, bulges=[0, -QUARTER, -QUARTER]), 20
+            elif kind == 'cone':
+                part_id = project.add_profile([[0, 0], [20, 0], [0, 40]], 'XZ', revolve={'angle': 360, 'axis': 'Y'})
+            elif kind == 'tube':
+                part_id = project.add_profile([[12, 0], [20, 0], [20, 40], [12, 40]], 'XZ', revolve={'angle': 360, 'axis': 'Y'})
+            else:
+                part_id = project.add_profile([[-20, -20], [20, -20], [-20, 20]], depth=20)
+            color = PART_COLORS[len(project.data['solids']) % len(PART_COLORS)]
+            project.change(lambda d: next(s for s in d['solids'] if s['id'] == part_id).update(name=f'{SHAPE_NAMES[kind]} {count}', position=[spot, 0, lift], color=color))
+            return part_id
+
         def add():
-            part_id = self.project.add_sketch(kind)
-            self.simulation = None
-            self.refresh(fit=True)
+            self.cancel_command()
+            part_id = self.apply_built(build)
             self.select_part_id(part_id)
-        self.guard(add)
+            return part_id
+        return self.guard(add)
+
+    def move_part(self, part_id, delta):
+        def edit(d):
+            part = next(s for s in d['solids'] if s['id'] == part_id)
+            part['position'] = [round(a + b, 3) for a, b in zip(part['position'], delta)]
+        self.apply_checked(edit)
+        self.select_part_id(part_id)
+
+    def turn_part(self, part_id, degrees):
+        def edit(d):
+            part = next(s for s in d['solids'] if s['id'] == part_id)
+            part['rotation'][2] = (part['rotation'][2] + degrees + 180) % 360 - 180
+        self.apply_checked(edit)
+        self.select_part_id(part_id)
+
+    def size_edit(self, part_id, handle, change):
+        """Dragging one side keeps the opposite side where it is."""
+        axis, sign = handle[0], 1 if handle[1] == '+' else -1
+
+        def edit(d):
+            part = next(s for s in d['solids'] if s['id'] == part_id)
+            sketch = next(s for s in d['sketches'] if s['id'] == part['sketchId'])
+            entity = sketch['entities'][0]
+            if axis == 'z':
+                part['depth'] = max(1, part['depth'] + change)
+                return
+            if entity['type'] == 'rectangle':
+                key = 'width' if axis == 'x' else 'height'
+                size = max(1, entity[key] + change)
+                real = size - entity[key]
+                entity[key] = size
+            else:
+                radius = max(1, entity['radius'] + change / 2)
+                real = (radius - entity['radius']) * 2
+                entity['radius'] = radius
+            along = rotate((1, 0, 0) if axis == 'x' else (0, 1, 0), part['rotation'])
+            part['position'] = [round(a + b * sign * real / 2, 3) for a, b in zip(part['position'], along)]
+            for rule in sketch['constraints']:
+                if rule.get('entityId') == entity['id'] and 'property' in rule:
+                    rule['value'] = entity[rule['property']]
+        return edit
+
+    def size_part(self, part_id, handle, change, finished):
+        edit = self.size_edit(part_id, handle, change)
+        if finished:
+            self.apply_checked(edit)
+            self.select_part_id(part_id)
+            return
+        try:
+            candidate = MakerProject(deepcopy(self.project.data))
+            candidate.change(edit)
+            self.viewport.meshes = GeometryEngine(candidate.data).build().visible_meshes()
+            self.viewport.update()
+        except ValueError:
+            pass
 
     def apply_checked(self, edit):
         """Keep an edit only if the model still builds, so one bad number can never break the design."""
@@ -373,6 +533,16 @@ class DesignPage:
                     if c.get('entityId') == entity['id'] and 'property' in c:
                         c['value'] = entity[c['property']]
         self.apply_checked(edit)
+
+    def toggle_helper(self, key, on):
+        (self.viewport.helpers.add if on else self.viewport.helpers.discard)(key)
+        self.settings().setValue(f'maker/helper-{key}', 'true' if on else 'false')
+        self.viewport.fit()
+
+    def toggle_more_tools(self):
+        shown = self.more_tools.isChecked()
+        self.ribbon.set_more(shown)
+        self.settings().setValue('maker/moreTools', 'true' if shown else 'false')
 
     def choose_part_color(self):
         solid = self.selected_part()

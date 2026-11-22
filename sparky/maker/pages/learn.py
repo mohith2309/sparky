@@ -120,6 +120,7 @@ class LearnPage:
         if not self.confirm_replace():
             return
         self.project = course_starter(course_id)
+        self.project.saved_revision = self.project.data['revision']   # Only looking: nothing to save until you change it.
         self.reset_session()
         self.refresh(True)
         self.fill_course()

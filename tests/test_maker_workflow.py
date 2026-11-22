@@ -39,6 +39,9 @@ class Path_(unittest.TestCase):
         self.assertEqual(path_of(data), ('plan', 'design', 'make'))
         found = states(data)
         self.assertEqual((found['plan'], found['wire'], found['code']), ('done', 'skip', 'skip'))
+        self.assertEqual(path_of(smart_barrier().data), ('plan', 'design', 'wire', 'code', 'move', 'test', 'make'))
+        unplanned = new_project()
+        self.assertEqual(len(path_of(unplanned)), 7)
         self.assertEqual(next_step(data)['focus'], 'tool-box')
 
     def test_starters_are_truthful(self):
@@ -297,7 +300,7 @@ class Window(unittest.TestCase):
         w = self.w
         self.load(smart_barrier())
         w.go('Wire')
-        self.assertIn('Run the tests', w.spark_guide.text().replace('Run the tests and', 'Run the tests'))
+        self.assertIn('Run all tests', w.spark_guide.text())
         w.coach_action.click()
         self.assertEqual(w.current_page(), 'Test')
 
@@ -419,6 +422,56 @@ class Window(unittest.TestCase):
         entity = w.project.data['sketches'][0]['entities'][0]
         self.assertTrue(entity['smooth'])
         self.assertNotIn('bulges', entity)
+
+    def test_new_parts_land_beside_each_other_and_every_shape_builds(self):
+        w = self.w
+        w.go('Design')
+        ids = [w.add_shape(kind) for kind in ('rectangle', 'circle', 'sphere', 'cone', 'tube', 'wedge', 'polygon')]
+        self.assertTrue(all(ids))
+        engine = GeometryEngine(w.project.data, use_kernel=False).build()
+        spans = sorted(engine.meshes[i].bounds()[0] for i in ids)
+        for (_low, high), (low, _high) in zip(spans, spans[1:]):
+            self.assertLess(high, low)              # nothing lands inside the part before it
+        for i in ids:
+            self.assertGreaterEqual(engine.meshes[i].bounds()[2][0], -.01)   # everything stands on the ground
+        names = [s['name'] for s in w.project.data['solids']]
+        self.assertEqual(names[:3], ['Box 1', 'Cylinder 1', 'Sphere 1'])
+        sphere = engine.volume(ids[2])
+        self.assertAlmostEqual(sphere, 4 / 3 * math.pi * 8000, delta=sphere * .03)
+
+    def test_dragging_moves_sizes_and_turns_parts_with_one_undo_each(self):
+        from PyQt6.QtCore import QPointF, Qt
+        w = self.w
+        w.resize(1300, 860)
+        w.show()
+        w.go('Design')
+        part = w.add_shape('rectangle')
+        self.app.processEvents()
+        view = w.viewport
+        start = w.project.data['solids'][0]['position'][:]
+        from PyQt6.QtGui import QMouseEvent
+        spot = view.project((12, 12, 20))[0]
+
+        def mouse(kind, point):
+            buttons = Qt.MouseButton.NoButton if kind == QMouseEvent.Type.MouseButtonRelease else Qt.MouseButton.LeftButton
+            return QMouseEvent(kind, point, view.mapToGlobal(point), Qt.MouseButton.LeftButton, buttons, Qt.KeyboardModifier.NoModifier)
+        view.mousePressEvent(mouse(QMouseEvent.Type.MouseButtonPress, spot))
+        view.mouseMoveEvent(mouse(QMouseEvent.Type.MouseMove, spot + QPointF(40, 30)))
+        view.mouseReleaseEvent(mouse(QMouseEvent.Type.MouseButtonRelease, spot + QPointF(40, 30)))
+        moved = w.project.data['solids'][0]['position']
+        self.assertNotEqual(moved[:2], start[:2])
+        self.assertEqual(moved[2], 0)
+        w.undo()
+        self.assertEqual(w.project.data['solids'][0]['position'], start)
+        w.size_part(part, 'x+', 20, False)
+        self.assertEqual(w.project.data['sketches'][0]['entities'][0]['width'], 40)     # preview only
+        w.size_part(part, 'x+', 20, True)
+        self.assertEqual(w.project.data['sketches'][0]['entities'][0]['width'], 60)
+        self.assertEqual(w.project.data['solids'][0]['position'][0], 10)                # the far side stayed put
+        w.size_part(part, 'z+', -500, True)
+        self.assertEqual(w.project.data['solids'][0]['depth'], 1)
+        w.turn_part(part, 45)
+        self.assertEqual(w.project.data['solids'][0]['rotation'][2], 45)
 
     def test_make_page_writes_a_build_sheet(self):
         w = self.w

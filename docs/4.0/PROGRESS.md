@@ -4,6 +4,136 @@ This is an active implementation, not a completed release. Do not push alpha sou
 
 ## Verified in the current worktree
 
+### Midnight and small-window pass (2026-11-22, Claude)
+
+Every page rendered in Midnight at 1024 x 768 (the plan asks for both themes and both sizes). Found and fixed:
+
+1. Choosing Midnight was forgotten: a new build, First light or an example opened in Daylight again. The choice is now remembered (`maker/theme`); new projects and examples open in it, and a kid's own saved project keeps the look it was saved with. Showing a project does not count as choosing.
+2. Undo right after opening an example took the example apart (its build steps were still in undo). Examples and new projects now start with nothing to undo (`MakerProject.fresh_start`).
+3. Drop-down boxes had no arrow anywhere (the shared style hides Qt's own), so the arena picker and the hinge boxes looked like text fields. They now show a small arrow in the theme's colour, saved once in Sparky's private scratch folder.
+4. At 1024 wide the Design hint lost its start ("...empty space to turn the view"). It now gets its own line above the coin and printer-bed switches when it does not fit beside them.
+5. My parts showed a sideways scrollbar. Gone.
+6. On Wire, "Teaching model. Check real wiring yourself." was squeezed into a four-line column. The status and its note now stack.
+
+Tests: a Phase 1 test for the remembered look and the clean undo, a Phase 3 test for the arrows and the scrollbar. Full Maker suite 249 pass, security 38, update 56.
+
+Walked by hand in the real window (Midnight, 1024 x 768, scratch settings and a scratch project folder) until the screen locked: Home, First light opening in the remembered Midnight, adding the Uno and the LED by hand, the arrows on the From and To boxes, and the stacked Wire note. Still to walk by hand: the rest of First light in Midnight, Tidy up, a size drag on a turned part, the dark arena. A second try on 22 Nov got the Uno, LED and Spark's safe parts added through accessibility, but the window was behind other windows, so Qt did not draw it and nothing could be checked by eye. This walk needs the window on screen: best done with Mohith watching.
+
+The web had the same look bug: the choice was kept in the browser but new projects ignored it. New projects, guided builds, First light, course starters and examples now open in it; imported files and cloud copies keep their own. Checked in a browser. Also on the web: coming back to Test with the map open made Back to 3D flash a tiny 3D view for a frame; it is now sized at once. Web: 91 tests, both browser harnesses pass.
+
+All six test packages were rebuilt with these fixes on 22 Nov (`build_test.sh`, cached downloads). Full `verify_release.sh` passes again (Claude AI on Mac, both Linux systems and Windows; 10 of 10 Mac update steps; checksums match; Wine installer registration still UNVERIFIED), and the Linux matrix passes 10 of 10.
+
+### Web parity checked, Mac test app rebuilt (2026-11-21, Claude)
+
+- Web studio (a Codex gpt-6-luna job ported it; Claude reviewed, fixed and ran the browser checks): First light (same 8 steps as desktop), Play and Stop with a live board, Build day with the wire list, Save this pose, the LED "off until your code" note, and new parts placed in a free spot.
+- Bugs found in review and fixed on the web:
+  1. Save this pose saved the angle as text, so the project check refused every save.
+  2. Spark's animation step pointed at a button hidden under Exact numbers. It now matches desktop: "Save some poses", pointing at Save this pose, with Do it for me.
+  3. The Move page's Exact numbers fold closed after every change. The browser remembers it now.
+  4. Play on a program with no `wait` showed nothing. It now lists each line with its values and "Your parts now", stops on circuit errors, and says "Ran once" like desktop.
+  5. Edit the map on the rover page showed an empty box: the map is an SVG, and an SVG ignores `.hidden`, so it never came out of hiding. It uses `toggleAttribute` now.
+  6. Browser checks still used the old Run buttons, the unfolded form and the old wire list; one clicked Code before an import finished, and one measured Spark's bar in the middle of a redraw.
+  7. Move had the engineer fields first and Save this pose far below. It now follows desktop: Hinges, Swing it, Poses, then one Exact numbers fold.
+  8. Wires could pass behind a card on the Wire page and the live board. They now route round underneath like desktop (`wirePaths`, 3 tests).
+- Web checks (Helium as the browser, since the Playwright Chromium cache is gone): `npm test` 91 pass, build passes, the full polish run (312 screenshots at three sizes, two themes, two text sizes, 0 issues), the polish features run passes with 0 issues, and the account browser check passes with no page errors.
+- Mac test app: rebuilt from staging (`4.0.0-rc.1`) with a new build venv (`build/test-4.0/macvenv`, a clone of `.maker-venv` plus PyInstaller 6.21.0, downloaded with Mohith's OK). `codesign --verify` passes. The packaged app's own checks pass: https, update signatures, OpenCascade CAD, MuJoCo, hardware step. Its screenshot shows the new 4.0 design.
+- Earlier the same day, before the Linux and Windows rebuild, the Mac part of `verify_release.sh` was run by hand: the IDE self-check, `hdiutil verify` (VALID), `codesign --verify` and `ota_e2e.py` with test versions rc.2 and rc.99 all pass, 10 of 10 update steps (pack install, start from the pack, IDE and Arduino from the pack, roll back after failed starts, full update swap). The temporary `sparky-release-signing` link was removed straight after. The mock Claude streaming check was skipped because the build has no `anthropic` package.
+- Security: three canonical Codex Security Standard scans completed and sealed today: `sparky/` (partial coverage), `scripts/`, and `sparky_boot.py` (scanned as an identical copy in its own folder, fully reviewed, no findings). Findings: 1 High (a planted link could carry an outside file into a release pack, `scripts/release/make_pack.py`) and 1 Low (VSIX total size not capped, `sparky/ide/vscode.py`). Both fixed with tests; update checks 56 pass, security checks 38 pass. The earlier SPARKY-4-001 and 4-002 are confirmed fixed. Details: `build/security-4.0/report.md`.
+- Mac test app rebuilt again after the security fixes (the first build of the day is kept in staging `build/archive/`). The fix is confirmed inside the frozen app, and the same Mac release checks pass again: self-checks, DMG VALID, codesign, 10 of 10 update steps (the update test now uses the hardened pack builder).
+- With Mohith's OK for the downloads, all six test packages were rebuilt from staging with `build_test.sh` (`BUILD_PY` = `.buildvenv`, which has pynsist and dmgbuild): Mac DMG 365 MB and zip 367 MB (now with `anthropic` 1.13.0, the same pin as Windows and Linux), Windows Setup.exe 310 MB and portable zip 424 MB, Linux x86_64 1.1 GB and arm64 840 MB, plus SHA256SUMS. All contain the two security fixes.
+- Full `verify_release.sh` (all platforms) and the Linux Maker matrix now pass:
+  - Mac: self-checks with a streamed Claude reply from the mock server, DMG VALID, codesign, 10 of 10 update steps.
+  - Linux arm64 (Debian 12) and x86_64 (Ubuntu 22.04, Python 3.10): selfcheck with Claude, a program, the IDE, the Maker with OpenCascade and MuJoCo, install.sh, file types, pack update, full update and the engines after it.
+  - Windows under Wine: selfcheck with Claude, a program, the IDE, the Maker, pack update, the portable copy. Installer registration is still UNVERIFIED under Wine (known 32-bit stub c0000018); the installer payload matches the tested build. A real Windows PC is still needed.
+  - Checksums of all six files match. Matrix: 10 of 10 (Python 3.10 to 3.14 on arm64 and x86_64), now also checking that `anthropic` loads.
+- Bug found by the full check and fixed: on Ubuntu 22.04 (Python 3.10) Claude did not work. The Linux build unpacked every Python's AI helper wheels into one `app/` folder, so `httpx2` 2.16 (Python 3.11+) replaced the 3.10 one, and `app/` is first on `sys.path` because the launcher runs a file there. Each Python now gets its own set in `app/ai-runtime/<version>`, put on `PYTHONPATH` by the launcher like `maker-runtime` (`scripts/build_linux.sh`). `tests/platform/verify_maker_matrix.sh` now checks `anthropic 1.13.0` on every Python so this cannot come back silently.
+
+### Phase 5 poses, Build day wires, web parity, autosave check (2026-11-20, Claude)
+
+- Move (Phase 5): Swing it, Save this pose (saves where the hinge is swung to, at the moment the timeline shows, then moves the timeline on), Remove pose, Play. Pivot, direction, range and the start/end/seconds/easing form are folded under Exact numbers. The timeline is one big bar with tall rows. The animation guide's last step now points at Save this pose.
+- Build day: "Show the wires one by one" lists every wire of your own circuit as a plain step, power first, then ground, then signals, with ticks saved in `extensions.buildDay.wires`.
+- Autosave refuses to write through a Sparky or Maker folder that is a shortcut to somewhere else.
+- Web (4.1, kept in step): `wait` with playback frames and `delay()` export, the First light plan flag and Build day checks. `npm test` 82 pass, build passes. Not ported yet: the First light guide, Build day UI, Save this pose, the LED "waits for code" note.
+- Tests: `tests/test_maker_phase5.py` (3), Build day wires test, autosave shortcut test. Full Maker suite: 247 pass.
+- Walked by hand in the real window: the rover arena tab (the arena picker shows; choosing from it could not be driven by background control, so that part is covered by tests), Build day ticks with Spark naming the next step, the wire list (ticks kept after reopening the project), and Move with Save this pose, the pose list and the big timeline. Fixed from this walk: the Make page could not scroll so the wire list was squashed, wire ticks had no visible box, and a motor's minus wire was called ground.
+
+### Phase 6: Build day (2026-11-20, Claude)
+
+- Make page: a safety line (ask a grown-up before soldering or a battery pack), then Build day: print the parts, get the parts, wire it for real, send the code, first power-on checks. Each step has a picture and one line; tick it after doing it for real. Ticks are saved in the project (`extensions.buildDay`) and undo works. Spark names the next step. The build sheet stays below.
+- Phase 5 (moving machine): the words are done (Save a pose, Remove pose), and the barrier guide was walked by hand on 7 Nov. The plan's single big timeline bar is not built yet.
+- Phase 7 needs real kids, which only Mohith can arrange.
+- Tests: `tests/test_maker_phase6.py` (2).
+
+### Hand walk of Phases 1 to 3 in the real window, and Phase 4 (2026-11-20, Claude)
+
+Walked by hand in the real window while the Mac was unlocked: Home, the first-run offer, First light from the course card through every step, the kid's own wire dragged with the mouse from Pin 13 to the resistor, Play, and the end doors. The light was seen on, on, then off as the loop played. Bugs found by hand and fixed:
+
+- Spark's added parts landed on top of parts the kid had added (both used fixed spots). New parts now always go to a free spot (`viewport.free_spot`), and First light lines the board up as brain, resistor, light.
+- Wires that had to pass a card were drawn behind it and looked plugged into the wrong pin. They now go round underneath.
+- Keep going rows did not open from a screen reader press. They are real buttons now.
+- A correctly wired light said "1 thing to fix" in red until the code ran. It now says, as a note, that the light is off until the code turns its pin on.
+- First light could not be reopened after the first run. It is now the first course card on Home.
+
+Phase 4, robot car: ready-made arenas (Blocks, Race loop, Little maze) in a picker on the rover tab. Your car, wiring and code stay; undo brings the old arena back. The example car drives the race loop with no bumps and gets one bump in the maze, so the maze is a real challenge. Tests: `tests/test_maker_phase4.py` (3).
+
+Note: the hand walk saved three "First light" projects into `~/Sparky/Maker` (saving by itself working as designed). They can go to the Trash.
+
+### Master plan Phase 3: Design feels good (2026-11-20, Claude)
+
+- Starter tools first (Draw a shape, Colour, Hole, Join), every other tool under More tools, which stays open once opened. Tool buttons are as wide as their words.
+- This part: name and colour, then Width, Height and Depth. Size, volume, Move, Turn and Keep this size are folded under Exact numbers (remembered).
+- Views in words: Front, Top, Side, 3D, and a Home button.
+- How big is it really: Show a coin (23 mm, beside the model) and Printer bed (180 mm outline on the floor). Home fits them in.
+- Dragged parts land on the 5 mm grid (their corner snaps); hold Alt to move freely. Move arrows step 5 mm too.
+- Delete never asks; Spark says Undo brings it back (this was already so).
+- Fixed on the way: the printer bed was drawn filled over the model; with the helpers on, Home zoomed to the part alone.
+- Sits on things: a part resting on the floor or on another part, dragged over a part, lands on top of it. Parts that float (an arm on a hinge) keep their height.
+- Tests: `tests/test_maker_phase3.py` (8).
+- Not yet: a printer bed size setting; hand walk.
+
+### Master plan Phase 2: first win in 5 minutes (2026-11-20, Claude)
+
+Built ahead of Mohith's try of Phase 1, because his standing goal is to keep going. Easy to change after his try.
+
+- `wait <seconds>` in the code language, with playback frames and `delay()` in the Arduino sketch (shared-format section 8).
+- First light: "Let's go" on the first run opens a gadget project on Wire with an eight-step guide. Spark adds the resistor and the ground wire and says why; the kid drags the one wire that matters (Pin 13), adds four blocks, presses Play. Then two doors: Make it real or Back to Home.
+- Code page: Play and Stop (the loop runs again and again), a live board beside the code where the light really blinks, plain "What happened" lines, starter blocks first.
+- Wire: point at a pin and it says what it is ("Pin 13: your code turns it on and off", "GND ground: the way back").
+- Fixed while walking it offscreen: the live board was cut off by the side panel scrolling.
+- Tests: `tests/test_maker_phase2.py` (8), including a full First light run where the LED is seen on and off during Play.
+- Not yet: hand walk in the real window, his try.
+
+### Master plan Phase 0 and Phase 1 (2026-11-20, Claude)
+
+Following `~/my projects/PLAN.md` and `docs/4.0/DESIGN-PLAN.md`, which Mohith told Claude to follow on 20 Nov.
+
+- Phase 0 mockups: 5 screens in Daylight and Midnight, built from the real art and real GL renders (`build/mockups-4.0/make.py`), pictures in `build/mockups-4.0/shots/`, and editable in the Figma file "Sparky 4.0 · Phase 0 mockups" (https://www.figma.com/design/OXVAOjWyc0pQgS6UMOw4pS). The older Sparky Figma file is not editable from his account.
+- Phase 1 "never lost", desktop:
+  - Home asks "What will you make?" with five picture tiles (level and time on each), Keep going with progress, finished examples, three courses and a Code Studio line. No path bar on Home.
+  - First run: Spark offers a blinking light in 5 minutes ("Let's go" starts the gadget guide as First light) or "I will look around". Remembered in settings.
+  - No Save button. Projects save themselves every 5 seconds into `~/Sparky/Maker/` (a new project gets its own file when it first changes). Earlier versions are kept at most every 10 minutes. Ctrl+S still saves at once; "Save a copy" is in the menu with Versions, Light or dark and Appearance.
+  - Maker and Code Studio rooms beside the logo, when the Code Studio is available.
+  - The path shows only this project's stages, "n of m done", and a More chip for the rest.
+  - Every message goes to the Spark bar (red with the oops pose for problems). No floating toasts.
+  - Coral is used only for Spark's own button. Page buttons are strong outlines.
+  - Spark's three modes: Guide me, Hints only (quiet until a problem or a minute stuck), Quiet. Remembered.
+  - Kid words on the Design tools with the real word in the hover tip (Draw a shape, Slant, Copies, Cut out, Keep overlap, Measure, Make files), My parts, Keep this size, Size, Pose, and plain project kinds.
+- Tests: `tests/test_maker_phase1.py` (9). Full Maker suite passes.
+- Web (4.1 per the plan, kept working): the 7 Nov rework port was checked here. `npm test` 78 pass, build passes, every browser feature check passes with Helium's Chromium. Found and fixed: quick clicks lost edits (edits now queue), and two test races.
+- Not yet: Phase 1 walked by hand in the real window (the screen was locked), Phase 2 onward, packages, commit.
+
+### Rework after the owner's own test (2026-11-07, Claude; web by ChatGPT GPT-6.1 Sol)
+
+The owner opened the app and found modeling broken, wiring parts too small, no first-time guide and a rover that was not what he expected. Offscreen tests had passed all of it, so this round was tested by hand in the real window with the mouse.
+
+- Modeling: `view3d.py` is new. The view is GL 2.1 with a painted fallback (`SoftViewport`) for Wine and machines with no OpenGL, shared `Orbit` camera and handles. SHAPES panel, drag on the ground, size squares, arrows, turn button, live numbers, one undo per gesture. Turned parts keep their handles along their own axes and the far side stays put. Hand-checked: move, size, turn, size after turning, sketch, bend an edge into an arc, Create part.
+- Wiring: `viewport.py` draws large picture cards with big pins. `pages/wire.py` groups parts in plain words with search, a detail panel and Tidy up. 15 part pictures from ChatGPT image generation.
+- Spark's guide: `guide.py`, five kinds, one step list each, stateless (first step not done), Do it for me copies each piece from the finished examples or presses the button. `workspace.py` holds the large Spark bar with poses. Rings follow the exact control and scroll it into view. Hand-walked in the real window: barrier and rover, every step. Tests walk all five kinds to the end and fail if a guide ever goes backwards; that test found the gadget guide bouncing between Test and Make, now fixed for every kind by `_work_left`.
+- Rover: `rover3d.py` and `pages/testing.py`. Real 3D arena, the project's own parts drive frame by frame, trail, sensor beam, start ring, chase camera, click a block to select it, 2D map behind Edit the map. The rover starter has 11 parts. Hand-checked: Drive, chase camera, remove and undo a block, 0 bumps over 3.50 m.
+- Path bar: seven pictures of Spark doing each stage, with status badges.
+- Other fixes from real use: black tab bar on Test, project name cut off, finished examples no longer start a course, Create part was below the fold (rules and exact numbers now open on demand), a lost mouse release no longer leaves a drag stuck, plan tiles and sketch tools respond to accessibility presses, a stray `painter.end()` I introduced in the painted view was caught and is now covered by a pixel test.
+- Tests: `tests/test_maker_guide.py` (19). Full Maker suite: 210 pass.
+
 ### New workflow and full redesign (2026-11-06/07, Claude; art and web by ChatGPT GPT-6.1 Sol)
 
 - Workflow: `sparky/maker/workflow.py` and `docs/4.0/WORKFLOW.md`. The path bar replaces the sidebar, the coach bar replaces the guide and status lines, and the plan lives in `extensions.plan`.

@@ -46,9 +46,14 @@ build_arch() {
   echo "== $arch: fetching the AI helper's Claude SDK"
   # its compiled parts differ per Python; pip resolves markers for the Python
   # running the build, so name backports older Pythons need (exceptiongroup)
+  # Each Python gets its own resolved set in app/ai-runtime/<version> (see the launcher), never
+  # the shared app/ folder: unpacked over one another, a newer helper for 3.11+ (httpx2 2.16)
+  # replaced the 3.10 one, and app/ comes first on sys.path because the launcher runs a file there.
   for v in 3.10 3.11 3.12 3.13 3.14; do
+    local aw="$OUT/ai-$arch/$v"
+    rm -rf "$aw" && mkdir -p "$aw"
     "$BUILD_PY" -m pip download --quiet --only-binary=:all: "${plat[@]}" \
-      --python-version "$v" --implementation cp -d "$wheels" anthropic==1.13.0 certifi \
+      --python-version "$v" --implementation cp -d "$aw" anthropic==1.13.0 certifi \
       exceptiongroup \
       || echo "   (no AI helper wheels for Python $v on $arch)"
   done
@@ -76,6 +81,13 @@ build_arch() {
     "$BUILD_PY" -c 'from pathlib import Path; import sys; print("\n".join(p.name for p in sorted(Path(sys.argv[1]).glob("*.whl"))))' "$vw" > "$target/wheels.txt"
     rm -rf "$vw"
   done
+  for v in 3.10 3.11 3.12 3.13 3.14; do
+    for w in "$OUT/ai-$arch/$v"/*.whl; do
+      [ -e "$w" ] || continue
+      mkdir -p "$pkg/app/ai-runtime/$v"
+      "$BUILD_PY" -m zipfile -e "$w" "$pkg/app/ai-runtime/$v/"
+    done
+  done
   cp -R sparky sparky_boot.py assets examples extensions GUIDE.md "$pkg/app/"
   find "$pkg/app/sparky" -name "__pycache__" -type d -prune -exec rm -rf {} +
   echo "Installed copy of Sparky (user files live in ~/Sparky)." > "$pkg/app/sparky-installed.txt"
@@ -100,7 +112,7 @@ if [ -n "${WAYLAND_DISPLAY:-}" ] && [ -z "${QT_QPA_PLATFORM:-}" ]; then
   export QT_QPA_PLATFORM="wayland;xcb"
 fi
 ABI=$("$PY" -c 'import sys; print("%d.%d" % sys.version_info[:2])')
-export PYTHONPATH="$HERE/app/maker-runtime/$ABI:$HERE/app${PYTHONPATH:+:$PYTHONPATH}"
+export PYTHONPATH="$HERE/app/maker-runtime/$ABI:$HERE/app/ai-runtime/$ABI:$HERE/app${PYTHONPATH:+:$PYTHONPATH}"
 # run the file itself, so a "sparky" folder in the current directory can't shadow the app
 exec "$PY" "$HERE/app/sparky_boot.py" "$@"
 RUN

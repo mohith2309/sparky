@@ -216,6 +216,25 @@ check("pack leaves out caches", not any("__pycache__" in f for f in listing["fil
 check("pack is reproducible", hashlib.sha256(pack_zip.read_bytes()).hexdigest() ==
       hashlib.sha256(make_pack.build(tmp / "again").read_bytes()).hexdigest())
 
+# Codex Security scan 2026-11-21: a planted link must never carry an outside file into a pack.
+secret = tmp / "outside-secret.pem"
+secret.write_text("PRIVATE KEY")
+for label, plant in [("a file link", lambda r: (r / "assets" / "key.pem").symlink_to(secret)),
+                     ("a folder link", lambda r: (r / "assets" / "keys").symlink_to(tmp, target_is_directory=True))]:
+    fake = tmp / ("fake-repo-" + label.split()[1])
+    (fake / "sparky").mkdir(parents=True)
+    (fake / "sparky" / "a.py").write_text("x = 1\n")
+    (fake / "assets").mkdir()
+    plant(fake)
+    real_repo, make_pack.REPO = make_pack.REPO, fake
+    try:
+        list(make_pack.pack_files())
+        check("pack refuses " + label, False)
+    except ValueError:
+        check("pack refuses " + label, True)
+    finally:
+        make_pack.REPO = real_repo
+
 
 def make_test_pack(version, runtime=sparky_boot.RUNTIME):
     """A pack zip whose sparky/__init__.py says `version`."""

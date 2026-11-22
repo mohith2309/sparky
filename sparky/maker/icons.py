@@ -14,6 +14,10 @@ base.ICONS.update({
     'box': '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
     'cylinder': '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/>',
     'polygon': '<path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/>',
+    'sphere': '<circle cx="12" cy="12" r="9"/><path d="M3 12c2 2.5 5.3 4 9 4s7-1.5 9-4"/>',
+    'cone': '<path d="M12 3L4.5 18"/><path d="M12 3l7.5 15"/><ellipse cx="12" cy="18" rx="7.5" ry="3"/>',
+    'tube': '<ellipse cx="12" cy="6" rx="8" ry="3"/><ellipse cx="12" cy="6" rx="3.6" ry="1.3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/>',
+    'wedge': '<path d="M3 19h18L3 7z"/><path d="M3 7l5-3 15 11-2 4"/>',
     'outline': '<path d="M4 20l3-11 8-5 5 5-5 8z"/><circle cx="4" cy="20" r="1.2"/><circle cx="7" cy="9" r="1.2"/><circle cx="15" cy="4" r="1.2"/><circle cx="20" cy="9" r="1.2"/><circle cx="15" cy="17" r="1.2"/>',
     'import': '<path d="M12 3v11M8 10.5l4 4 4-4"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
     # modify
@@ -27,6 +31,8 @@ base.ICONS.update({
     'join': '<rect x="3" y="3" width="12" height="12" rx="2"/><rect x="9" y="9" width="12" height="12" rx="2"/>',
     'cut': '<path d="M15 9V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h4"/><rect x="9" y="9" width="12" height="12" rx="2" stroke-dasharray="2.5 3"/>',
     'intersect': '<rect x="3" y="3" width="12" height="12" rx="2" stroke-dasharray="2.5 3"/><rect x="9" y="9" width="12" height="12" rx="2" stroke-dasharray="2.5 3"/><rect x="9" y="9" width="6" height="6"/>',
+    'color': '<path d="M12 3a9 9 0 100 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.6-1-2.6 0-1 .8-1.7 1.8-1.7H17a4 4 0 004-4C21 6.5 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.1"/><circle cx="10" cy="7" r="1.1"/><circle cx="14.5" cy="7" r="1.1"/>',
+    'more': '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
     'gap': '<path d="M3 4v16M21 4v16"/><path d="M7 12h10M7 12l3-3M7 12l3 3M17 12l-3-3M17 12l-3 3"/>',
     'export': '<path d="M12 15V3M8 7l4-4 4 4"/><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>',
     # views and sketching

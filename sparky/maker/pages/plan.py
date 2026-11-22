@@ -29,7 +29,7 @@ class PlanPage:
         group.setExclusive(True)
         for index, (key, kind) in enumerate(KINDS.items()):
             tile = ChoiceTile(kind['title'], kind['detail'], art(f'kind-{key}.png'))
-            tile.clicked.connect(lambda _checked=False, k=key: self.choose_kind(k))
+            tile.toggled.connect(lambda checked, k=key: checked and not self._refreshing and self.choose_kind(k))
             group.addButton(tile)
             self.plan_tiles[key] = tile
             tiles.addWidget(tile, 0, index)
@@ -45,6 +45,7 @@ class PlanPage:
         self.plan_goal.setPlaceholderText('In one sentence. For example: a barrier that lifts when I turn a knob.')
         self.plan_goal.setMaxLength(300)
         self.plan_goal.editingFinished.connect(self.save_goal)
+        self.focus_targets['plan-goal'] = self.plan_goal
         column.addWidget(self.plan_goal)
         column.addWidget(section('HOW WILL YOU KNOW IT WORKS?'))
         column.addWidget(text('These become your own checks on the Test page.', 'MakerCaption'))
