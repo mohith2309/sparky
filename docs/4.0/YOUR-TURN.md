@@ -4,7 +4,7 @@ Everything Claude could do alone is built and checked (see PROGRESS.md). These s
 
 ## 1. Save the work: done (22 Nov)
 
-Committed on branch `4.0-maker` in `sparky` and `mohith-sites`. mohith-sites is pushed to its private repo. sparky is not pushed yet, because its GitHub repo is public: pushing would make the private 4.0 code public. Decide: push it anyway, or move 4.0 to a private repo.
+Committed on branch `4.0-maker` in `sparky` and `mohith-sites`. mohith-sites is pushed to its private repo; sparky's `4.0-maker` branch is pushed to its public repo (you said yes). `main` is unchanged.
 
 ## 2. Windows PC check (5 minutes)
 

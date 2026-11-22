@@ -24,7 +24,7 @@ Finish Sparky 4.0 Maker after the owner's complaint: modeling broken, wiring par
 
 ## State right now
 
-Committed 22 Nov on branch `4.0-maker`: `f37ec34` (sparky) and `c2f1b90` (mohith-sites). mohith-sites is pushed to its private GitHub repo. sparky is NOT pushed: `mohith2309/sparky` is public, and 4.0 stays private until the owner decides.
+Committed 22 Nov on branch `4.0-maker`: `f37ec34` (sparky) and `c2f1b90` (mohith-sites). mohith-sites is pushed to its private GitHub repo. sparky's `4.0-maker` branch is pushed to the public `mohith2309/sparky` (owner said yes, 22 Nov). Never push keys, the passcode or decompiled code.
 
 Desktop, done:
 

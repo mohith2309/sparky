@@ -4,7 +4,7 @@ This is an active implementation, not a completed release. Do not push alpha sou
 
 ## Verified in the current worktree
 
-**Committed 22 Nov:** `f37ec34` (sparky, branch `4.0-maker`, not pushed: the GitHub repo is public) and `c2f1b90` (mohith-sites, pushed to its private repo).
+**Committed and pushed 22 Nov:** sparky branch `4.0-maker` (public repo `mohith2309/sparky`, owner's yes; `main` unchanged) and mohith-sites `4.0-maker` (private repo).
 
 ### Midnight and small-window pass (2026-11-22, Claude)
 
