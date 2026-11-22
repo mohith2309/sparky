@@ -1,10 +1,10 @@
 # Sparky 4.0: your turn (updated 22 Nov 2026)
 
-Everything Claude could do alone is built and checked (see PROGRESS.md). These four steps need you. Do them in any order.
+Everything Claude could do alone is built and checked (see PROGRESS.md). These steps need you. Do them in any order.
 
-## 1. Save the work (1 minute)
+## 1. Save the work: done (22 Nov)
 
-Say **"commit"** to Claude. It commits locally in `sparky` and `mohith-sites` (branch `4.0-maker`). Nothing is pushed.
+Committed on branch `4.0-maker` in `sparky` and `mohith-sites`. mohith-sites is pushed to its private repo. sparky is not pushed yet, because its GitHub repo is public: pushing would make the private 4.0 code public. Decide: push it anyway, or move 4.0 to a private repo.
 
 ## 2. Windows PC check (5 minutes)
 

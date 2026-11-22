@@ -24,7 +24,7 @@ Finish Sparky 4.0 Maker after the owner's complaint: modeling broken, wiring par
 
 ## State right now
 
-Everything after commit bd7d09d (sparky) and f6f0a6f (mohith-sites) is UNCOMMITTED.
+Committed 22 Nov on branch `4.0-maker`: `f37ec34` (sparky) and `c2f1b90` (mohith-sites). mohith-sites is pushed to its private GitHub repo. sparky is NOT pushed: `mohith2309/sparky` is public, and 4.0 stays private until the owner decides.
 
 Desktop, done:
 

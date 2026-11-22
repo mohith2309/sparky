@@ -4,6 +4,8 @@ This is an active implementation, not a completed release. Do not push alpha sou
 
 ## Verified in the current worktree
 
+**Committed 22 Nov:** `f37ec34` (sparky, branch `4.0-maker`, not pushed: the GitHub repo is public) and `c2f1b90` (mohith-sites, pushed to its private repo).
+
 ### Midnight and small-window pass (2026-11-22, Claude)
 
 Every page rendered in Midnight at 1024 x 768 (the plan asks for both themes and both sizes). Found and fixed:
