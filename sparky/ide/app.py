@@ -685,6 +685,9 @@ class MainWindow(QMainWindow):
         act(run, "Arduino: Serial Plotter", lambda: self.show_serial("plotter"), "Ctrl+Shift+L")
         act(run, "Show as Arduino", self.arduino_panel.show_as_arduino)
         run.addSeparator()
+        act(run, "Flash Station…", self.show_flash_station, "Ctrl+Shift+U")
+        act(run, "Pin Planner…", self.show_pin_planner)
+        run.addSeparator()
         act(run, "Save a snapshot of the stage…", self.save_snapshot)
         act(run, "Clear the stage", self.clear_stage)
 
@@ -1008,6 +1011,24 @@ class MainWindow(QMainWindow):
         self.status.showMessage(f"Opened {path.name}", 3000)
         return editor
 
+    def show_flash_station(self):
+        from .flash_station import FlashStation
+        if getattr(self, "flash_station", None) is None:
+            self.flash_station = FlashStation(self)
+            self.flash_station.finished.connect(lambda *_: setattr(self, "flash_station", None))
+            self.flash_station.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        else:
+            self.flash_station.replan()
+        self.flash_station.show()
+        self.flash_station.raise_()
+        self.flash_station.activateWindow()
+
+    def show_pin_planner(self):
+        from .pin_planner import PinPlanner
+        planner = PinPlanner(self)
+        planner.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        planner.show()
+
     def open_text(self, text, title, language="sparky"):
         return self.new_tab(text, None, languages.BY_ID[language],
                             title if "." in title else f"{title}.spark")
@@ -1187,6 +1208,8 @@ class MainWindow(QMainWindow):
             ("Arduino: pin maps", "", self.arduino_panel.open_pins),
             ("Arduino: pick board and port", "", lambda: self.show_sidebar_named("arduino")),
             ("Show as Arduino", "", self.arduino_panel.show_as_arduino),
+            ("Flash Station: put anything on a board", "Ctrl/Cmd+Shift+U", self.show_flash_station),
+            ("Pin Planner: pick pins and write starter code", "", self.show_pin_planner),
             ("Stage: copy as a picture", "", self.copy_stage),
             ("Stage: fullscreen", "F11", self.fullscreen_stage),
             ("Stage: clear", "", self.clear_stage),

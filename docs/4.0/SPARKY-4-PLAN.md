@@ -1,0 +1,89 @@
+# Sparky 4.0 plan: idea to a blinking board, in one app
+
+Built fresh on top of Sparky 3.0 (`main`, tag `v3.0.0`). Nothing from older 4.0 experiments is used.
+
+## The one-line pitch
+
+Sparky 3.0 can write and compile code. Sparky 4.0 takes a kid (or a maker) from **"I want a light that turns on when it's dark"** all the way to **a real board running it**, without leaving the app:
+
+```
+Idea  ->  Pin plan  ->  Code  ->  Flash  ->  Watch it run
+(parts)   (wiring)     (starter)  (any board) (serial monitor / plotter)
+```
+
+## Why this order
+
+3.0's biggest gap is the last step. It hands everything to `arduino-cli compile --upload`, so only boards with an installed Arduino core work, uploads were never tested on real hardware, and the most popular cheap boards (Raspberry Pi Pico, ESP32 running MicroPython) can't be flashed at all. Fixing flashing first makes every other 4.0 feature actually reach a board. The pin plan comes next because wrong wiring is the number one reason a first project "doesn't work".
+
+## Pillars
+
+### 1. Flash engine (`sparky/hw/`, no Qt)
+
+One engine, many boards, every step explained in plain words before it runs.
+
+| Board family | Ways to flash | How |
+|---|---|---|
+| Arduino AVR (Uno, Nano, Mega, Leonardo) | Arduino sketch | `arduino-cli upload` (compiles first), Leonardo gets the 1200-baud reset |
+| Arduino Uno R4 | Arduino sketch | `arduino-cli upload` |
+| Raspberry Pi Pico / Pico W / Pico 2 | UF2 file, MicroPython script, Arduino sketch | copy the `.uf2` onto the `RPI-RP2` / `RP2350` drive and check it vanished; scripts go over the MicroPython REPL; Arduino via arduino-pico |
+| ESP32 / S3 / C3, ESP8266 | firmware `.bin`, MicroPython script, Arduino sketch | `esptool write_flash` at the right offset for the chip; scripts over the REPL; Arduino via arduino-esp32 |
+
+Over-engineered on purpose, where it protects the board:
+
+- **Board detection** by USB vendor and product ID, plus UF2 drives found by their `INFO_UF2.TXT`. Clone chips (CH340, CP2102, CH9102) are flagged as "could be several boards".
+- **Firmware inspection** before anything is written: real UF2 block parsing (magic numbers, family ID, address range), Intel HEX checksums and size, ESP image magic byte, ELF refused with a helpful note.
+- **Safety gates**: too big for the board, UF2 for the wrong chip family (RP2040 file on a Pico 2), ESP32 image at the wrong offset, `.hex` sent to a Pico. Errors stop the plan; warnings ask first.
+- **A plan before the flash**: every flash is a list of steps (reset, wait for the drive, copy, verify) the app shows first and a dry run can print.
+- **Our own MicroPython raw-REPL uploader** (no extra tool needed): interrupt, raw mode, write in chunks, verify size, soft reset.
+- **UF2 builder**: wrap any raw `.bin` as UF2 for a chosen family.
+- **Friendly errors**: busy port, no permission (Linux `dialout`), board not answering, missing tools, each with one fix.
+
+### 2. Pin planner (`sparky/hw/pins.py`)
+
+Pick a board, tick the parts (LED, button, knob, servo, buzzer, ultrasonic, DHT11, OLED, NeoPixel, motor driver, relay, light sensor), get:
+
+- a pin for every wire, chosen so scarce pins (analog, PWM, I2C) stay free and risky pins are avoided: ESP32 flash pins 6 to 11 are never used, strapping pins only as a last resort with a warning, input-only pins only for inputs, ADC2 flagged when Wi-Fi is on, Uno pins 0 and 1 kept for USB serial;
+- warnings that save boards: 5 V sensors on 3.3 V boards, servos and motors needing their own power;
+- a wiring table and starter code for **Arduino** and **MicroPython**, with the libraries to install.
+
+### 3. Flash Station and Pin Planner windows (`sparky/ide/`)
+
+Native PyQt6, same tokens as 3.0. Flash Station: live device list (refreshes every 1.5 s), file or current program, the plan in words, one big Flash button, live log, a fix for every known failure. Pin Planner: board, parts, the wiring table, "Open the starter code" into a new tab.
+
+### 4. Command line
+
+`python -m sparky flash ...` and `python -m sparky pins ...` so everything is scriptable and testable without a screen.
+
+## Design rules for 4.0 screens
+
+Calm and plain, built from 3.0's tokens (no new hard-coded colors). One primary action per window. Under 0.4 s to react to every click (detection and flashing run off the UI thread). Errors say what happened and the one thing to do next. No hand-drawn icons: reuse 3.0's icon set. Big hit areas, fewer choices: the board picker shows detected boards first.
+
+## Later in 4.x (not in this branch)
+
+- Sparky words straight to MicroPython, so a Sparky program can run on a Pico with no Arduino core.
+- Firmware downloader for official MicroPython builds with SHA-256 checks.
+- Live pin view while the board runs (read pins over the REPL).
+- Simple circuit preview drawn from the pin plan.
+- Accent color: 3.0 uses a coral accent; whether 4.0 keeps it is Mohith's call.
+
+## Done means
+
+Every engine piece has tests that run without hardware (fake drives, fake serial, fake tools). Real-board checks stay on the checklist until someone plugs a board in: this branch does not claim hardware testing it hasn't had.
+
+## What's in this first build
+
+- `sparky/hw/`: the flash engine. `boards.py` (13 boards, their pins and USB ids),
+  `firmware.py` (what a file is), `uf2.py`, `plan.py` (every step in plain words,
+  and every reason to stop, before anything touches a board), `run.py`,
+  `repl.py` (MicroPython file upload), `detect.py`, `pins.py`, `cli.py`.
+- **Run → Flash Station…** (Ctrl/Cmd+Shift+U) and **Run → Pin Planner…** in the IDE.
+- From a terminal: `python3 -m sparky boards`, `devices`, `flash FILE --board pico --dry-run`,
+  `pins --board esp32 --parts led,servo,sonar --arduino`, `uf2 app.bin --make pico`.
+- Tests: `python3 tests/test_hw.py` and `python3 tests/test_hw_windows.py`. They use
+  fake drives, fake serial ports and fake tools, so they prove the logic, not a real board.
+
+## Still to try on real boards
+
+Nothing here has touched real hardware yet. Before release, flash one of each:
+Uno (sketch and .hex), a CH340 Nano clone, ESP32 and ESP32-S3 (MicroPython .bin with
+erase), Pico (UF2 drag-and-drop, .bin → UF2, MicroPython main.py) and Pico 2.
