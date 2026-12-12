@@ -187,6 +187,16 @@ def build_qss(palette, scale=1.0):
         border-bottom: 1px solid {p['line']}; padding: {px(4)} {px(8)}; font-size: {px(11)};
     }}
     #LabDiagram {{ background: transparent; border: 1px solid {p['line']}; border-radius: {px(12)}; }}
+    #SimInputs, #BoardInfo {{
+        background: {p['panel']}; border: 1px solid {p['line']}; border-radius: {px(12)};
+    }}
+    #SimInputs QLabel, #BoardInfo QLabel, #SimInputs QCheckBox {{ background: transparent; }}
+    #SimError {{
+        background: {p['danger_soft']}; color: {p['danger']}; border-radius: {px(10)};
+        padding: {px(8)} {px(12)}; font-family: {code};
+    }}
+    #SheetPreview {{ background: #ffffff; color: #1d2433; border: 1px solid {p['line']};
+        border-radius: {px(12)}; }}
     #HomeCard QLabel {{ background: transparent; }}
     #CardText {{ color: {p['muted']}; font-size: {px(12)}; }}
 

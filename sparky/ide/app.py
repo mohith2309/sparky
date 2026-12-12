@@ -688,6 +688,7 @@ class MainWindow(QMainWindow):
         act(run, "Flash Station…", self.show_flash_station, "Ctrl+Shift+U")
         act(run, "Pin Planner…", self.show_pin_planner)
         act(run, "Prototype Lab…", self.show_prototype_lab, "Ctrl+Shift+B")
+        act(run, "Board Simulator…", self.show_board_simulator)
         act(run, "Board Doctor…", self.show_board_doctor)
         act(run, "Files on the Board…", self.show_board_files)
         run.addSeparator()
@@ -1047,6 +1048,13 @@ class MainWindow(QMainWindow):
         lab.show()
         return lab
 
+    def show_board_simulator(self, build=None):
+        """The Prototype Lab, opened on its Try it step."""
+        from .prototype_lab import TRY
+        lab = self.show_prototype_lab(build)
+        lab.steps.setCurrentRow(TRY)
+        return lab
+
     def show_board_doctor(self):
         from .board_tools import BoardDoctor
         doc = BoardDoctor(self)
@@ -1244,6 +1252,7 @@ class MainWindow(QMainWindow):
             ("Pin Planner: pick pins and write starter code", "", self.show_pin_planner),
             ("Prototype Lab: idea to wiring, parts, code and flash", "Ctrl/Cmd+Shift+B",
              self.show_prototype_lab),
+            ("Board Simulator: try a build on a pretend board", "", self.show_board_simulator),
             ("Board Doctor: why won't my board show up?", "", self.show_board_doctor),
             ("Files on the board (MicroPython)", "", self.show_board_files),
             ("Stage: copy as a picture", "", self.copy_stage),

@@ -10,12 +10,13 @@ from pathlib import Path
 
 from PyQt6.QtCore import QObject, Qt, pyqtSignal
 from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtWidgets import (QComboBox, QDialog, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
+from PyQt6.QtWidgets import (QComboBox, QDialog, QFileDialog, QGridLayout, QHBoxLayout,
+                             QHeaderView, QLabel,
                              QMessageBox, QProgressBar, QTableWidget, QTableWidgetItem,
                              QVBoxLayout, QWidget)
 
 from ..hw import detect, doctor
-from ..hw.boardfs import BoardFiles, size_words
+from ..hw.boardfs import BoardFiles, info_words, size_words
 from ..hw.repl import RawRepl, ReplError
 from .icons import pixmap
 from .widgets import IconButton, text_button
@@ -148,6 +149,15 @@ class BoardFilesWindow(QDialog):
         self.connect_button.clicked.connect(self.toggle_connect)
         row.addWidget(self.connect_button)
         layout.addLayout(row)
+        self.about = QWidget()
+        self.about.setObjectName("BoardInfo")
+        self.about_grid = QGridLayout(self.about)
+        self.about_grid.setContentsMargins(14, 10, 14, 10)
+        self.about_grid.setHorizontalSpacing(18)
+        self.about_grid.setVerticalSpacing(4)
+        self.about.setAccessibleName("About this board")
+        self.about.hide()
+        layout.addWidget(self.about)
         self.table = QTableWidget(0, 2)
         self.table.setHorizontalHeaderLabels(["Name", "Size"])
         self.table.verticalHeader().hide()
@@ -254,15 +264,37 @@ class BoardFilesWindow(QDialog):
                 repl = RawRepl(port)
                 repl.enter()
                 files = BoardFiles(repl)
-                return port, files, files.ls(), files.df()
+                try:
+                    about = files.info()
+                except ReplError:
+                    about = {}
+                return port, files, files.ls(), files.df(), about
             except Exception:
                 port.close()
                 raise
         self.run("Connecting…", connect, self._connected)
 
     def _connected(self, result):
-        self.port, self.files, entries, space = result
+        self.port, self.files, entries, space, about = result
+        self.show_about(about)
         self.show_listing(entries, space)
+
+    def show_about(self, about):
+        while self.about_grid.count():
+            item = self.about_grid.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        rows = info_words(about)
+        for i, (label, words) in enumerate(rows):
+            name = _label(label, "Muted")
+            value = _label(words)
+            value.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            r, c = divmod(i, 2)
+            self.about_grid.addWidget(name, r, c * 2)
+            self.about_grid.addWidget(value, r, c * 2 + 1)
+        self.about_grid.setColumnStretch(1, 1)
+        self.about_grid.setColumnStretch(3, 1)
+        self.about.setVisible(bool(rows))
 
     def disconnect_board(self):
         if self.files is not None:
@@ -272,6 +304,7 @@ class BoardFilesWindow(QDialog):
             except Exception:
                 pass
         self.files = self.port = None
+        self.about.hide()
         self.table.setRowCount(0)
         self.space.reset()
         self.space_words.setText("")

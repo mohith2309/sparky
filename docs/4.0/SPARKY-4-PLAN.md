@@ -63,6 +63,7 @@ Calm and plain, built from 3.0's tokens (no new hard-coded colors). One primary 
 - Sparky words straight to MicroPython, so a Sparky program can run on a Pico with no Arduino core.
 - Firmware downloader for official MicroPython builds with SHA-256 checks.
 - Live pin view while the board runs (read pins over the REPL).
+- Simulating Arduino sketches, not only MicroPython.
 - Accent color: 4.0 keeps 3.0's coral accent (Mohith's call, Dec 12).
 
 ## Done means
@@ -107,10 +108,37 @@ Mohith asked for more, so the idea-to-board path is now one window.
 - Tests: `tests/test_hw_build.py` (93 checks, with a fake MicroPython board that really
   runs the file code) and `tests/test_hw_build_windows.py` (46 checks).
 
+## Third build: try it before you wire it
+
+Mohith asked for more features first, so the lab can now run a build with no parts.
+
+- `sim.py` + the lab's new **Try it** step (also **Run → Board Simulator…**): the build's
+  MicroPython starter code really runs, against fake `machine`, `time`, `dht`, `neopixel`
+  and `ssd1306` modules that know which part is on which pin. LEDs glow, the servo arm
+  turns, the buzzer rings, NeoPixels show their colours, the OLED shows its text, motors
+  spin, the relay clicks. The knob, light sensor, distance sensor, thermometer and
+  button are sliders and tick boxes. Pretend time keeps pace with real time (½× to 4×),
+  with Pause, Restart and Stop. Edit the code in the Code tab and run it again; a mistake
+  shows its line. Timers fire on the pretend clock. A loop that never sleeps can still be
+  stopped. Boards that only run Arduino code (Uno, Nano, Mega) are tried as a Pico with
+  the same parts, and the window says so.
+- `sheet.py` + **Build sheet…** in the lab: one printable page with the drawing, the parts
+  list, a tick box per wire (power first, the echo divider spelled out on 3.3 V boards),
+  the careful notes and the code. Print from the app or save an `.html` that opens
+  anywhere with no internet.
+- Board info in **Files on the Board**: MicroPython version, chip, speed, free memory and
+  the board's unique id, read over the same REPL.
+- New terminal commands: `sim` (e.g. `sim --board pico --parts knob,servo --set knob1=1200`),
+  `sheet build.sparkbuild`, and `files PORT --info`.
+- Tests: `tests/test_hw_sim.py` (85 checks) and `tests/test_hw_sim_windows.py` (43 checks).
+- What the simulator is not: it doesn't model electricity (a wrong wire still works in it),
+  and it runs MicroPython code only, not Arduino sketches.
+
 ## Still to try on real boards
 
 Nothing here has touched real hardware yet. Before release, flash one of each:
 Uno (sketch and .hex), a CH340 Nano clone, ESP32 and ESP32-S3 (MicroPython .bin with
 erase), Pico (UF2 drag-and-drop, .bin → UF2, MicroPython main.py) and Pico 2.
-Also: Files on the Board against a real Pico and ESP32, and Board Doctor on Ubuntu,
-macOS and Windows.
+Also: Files on the Board (and its board info) against a real Pico and ESP32, Board Doctor
+on Ubuntu, macOS and Windows, and one simulated build flashed for real to check the
+simulator and the board agree.

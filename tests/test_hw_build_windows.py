@@ -25,7 +25,7 @@ from sparky.hw import doctor, project, templates  # noqa: E402
 from sparky.hw.tools import Tools  # noqa: E402
 from sparky.ide.app import MainWindow  # noqa: E402
 from sparky.ide.board_tools import BoardDoctor, BoardFilesWindow  # noqa: E402
-from sparky.ide.prototype_lab import PrototypeLab  # noqa: E402
+from sparky.ide.prototype_lab import STEPS as lab_steps, PrototypeLab  # noqa: E402
 
 passed = 0
 
@@ -92,7 +92,7 @@ for spin in lab.counts.values():
     spin.setValue(4)
 check("too many parts: no code", lab.open_code_button.isEnabled(), False)
 check("too many parts: STOP shown", lab.wiring_notes.text().startswith("STOP"), True)
-lab.steps.setCurrentRow(5)
+lab.steps.setCurrentRow(len(lab_steps) - 1)
 check("last step has no next", lab.next_button.isEnabled(), False)
 with tempfile.TemporaryDirectory() as tmp:
     path = project.from_idea(templates.get("disco"), "esp32").save(Path(tmp) / "disco")

@@ -7,8 +7,10 @@ import io
 class FakeMicroPython:
     """A raw REPL that really runs the code it gets, against a pretend drive."""
 
-    def __init__(self, files=None, block=4096, blocks=256):
-        self.drive = dict(files or {})      # "/main.py" -> bytes; "/lib" -> None (a folder)
+    def __init__(self, files=None, block=4096, blocks=256, about=None):
+        self.drive = dict(files or {})
+        # what os.uname / machine / gc say; None: a board too old to answer
+        self.about = about      # "/main.py" -> bytes; "/lib" -> None (a folder)
         self.block, self.blocks = block, blocks
         self.out = bytearray()
         self.buf = b""
@@ -96,9 +98,44 @@ class FakeMicroPython:
 
         import binascii
 
+        about = self.about or {}
+        if "release" in about:
+            from types import SimpleNamespace
+            OS.uname = staticmethod(lambda: SimpleNamespace(
+                sysname=about.get("sysname", "rp2"), release=about["release"],
+                machine=about.get("machine", "Raspberry Pi Pico with RP2040")))
+
+        class Machine:
+            @staticmethod
+            def freq():
+                if "freq" not in about:
+                    raise AttributeError("freq")
+                return about["freq"]
+
+            @staticmethod
+            def unique_id():
+                return about.get("uid", b"\xe6\x61\x38\x10")
+
+        class GC:
+            @staticmethod
+            def collect():
+                pass
+
+            @staticmethod
+            def mem_free():
+                return about.get("free", 180000)
+
+            @staticmethod
+            def mem_alloc():
+                return about.get("used", 12000)
+
         def fake_import(name, *a, **k):
             if name == "os":
                 return OS
+            if name == "machine" and about:
+                return Machine
+            if name == "gc" and about:
+                return GC
             if name in ("binascii", "ubinascii"):
                 return binascii
             return __import__(name, *a, **k)

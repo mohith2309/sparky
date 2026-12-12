@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from . import boards as B
-from . import bom, detect, diagram, doctor, firmware, pins, project, templates, uf2
+from . import bom, detect, diagram, doctor, firmware, pins, project, sim, templates, uf2
 from .plan import make_plan
 from .run import Hooks, run_plan
 
@@ -123,12 +123,53 @@ def cmd_new(args):
         print("STOP:", e)
 
 
-def _plan_from(args):
+def _build_from(args):
     if args.build:
-        return project.load(args.build).plan()
+        return project.load(args.build)
     if not (args.board and args.parts):
         raise SystemExit("Give a .sparkbuild file, or --board and --parts.")
-    return pins.plan_pins(args.board, [p.strip() for p in args.parts.split(",") if p.strip()])
+    return project.Build(board=args.board,
+                         parts=[p.strip() for p in args.parts.split(",") if p.strip()])
+
+
+def _plan_from(args):
+    return _build_from(args).plan()
+
+
+def cmd_sim(args):
+
+    plan = _plan_from(args)
+    code = Path(args.code).read_text(encoding="utf-8") if args.code else None
+    board = sim.Simulator(plan, code=code, speed=0)
+    for item in args.set or ():
+        name, _, value = item.partition("=")
+        var, _, what = name.partition(".")
+        if not what and var in board.inputs:
+            what = next(iter(board.inputs[var]))
+        if var not in board.inputs or what not in board.inputs[var]:
+            choices = ", ".join(f"{v}.{k}" for v, d in board.inputs.items() for k in d)
+            raise SystemExit(f"No input '{name}'. " + (f"Try: {choices}" if choices else
+                                                         "This build has no inputs to set."))
+        old = board.inputs[var][what]
+        board.set_input(var, what, value.lower() in ("1", "true", "yes", "on")
+                        if isinstance(old, bool) else float(value) if "." in value else int(value))
+    if board.note:
+        print(board.note)
+    snap = board.run_for(args.ms)
+    for line in snap.printed[-args.lines:]:
+        print("  |", line)
+    print(f"After {snap.ms / 1000:g} pretend seconds:")
+    for line in sim.describe(snap):
+        print("  " + line)
+    if snap.error:
+        print("The code stopped with an error:\n  " + snap.error.replace("\n", "\n  "))
+        sys.exit(1)
+
+
+def cmd_sheet(args):
+    from . import sheet
+    out = sheet.save(_build_from(args), args.out or "build-sheet.html", lang=args.lang)
+    print(f"Build sheet: {out} (open it in a browser and print it)")
 
 
 def cmd_bom(args):
@@ -169,6 +210,11 @@ def cmd_files(args):
             files.rm(args.rm)
             print(f"Deleted {args.rm} from the board.")
         else:
+            if args.info:
+                from .boardfs import info_words
+                for label, words in info_words(files.info()) or [("Board", "didn't say")]:
+                    print(f"{label:12} {words}")
+                return
             for name, size, is_dir in files.ls(args.path):
                 print(f"{name}/" if is_dir else f"{name:30} {size_words(size)}")
             total, free = files.df()
@@ -213,16 +259,27 @@ def main(argv):
     n.add_argument("--out")
     n.set_defaults(fn=cmd_new)
     for name, fn, text in (("bom", cmd_bom, "the parts list for a build"),
-                           ("diagram", cmd_diagram, "draw the wiring as SVG")):
+                           ("diagram", cmd_diagram, "draw the wiring as SVG"),
+                           ("sim", cmd_sim, "try a build on a pretend board"),
+                           ("sheet", cmd_sheet, "a printable build sheet (HTML)")):
         c = sub.add_parser(name, help=text)
         c.add_argument("build", nargs="?", help="a .sparkbuild file")
         c.add_argument("--board")
         c.add_argument("--parts")
         if name == "bom":
             c.add_argument("--csv", action="store_true")
-        else:
+        elif name == "diagram":
             c.add_argument("--out")
             c.add_argument("--dark", action="store_true")
+        elif name == "sim":
+            c.add_argument("--ms", type=int, default=3000, help="pretend milliseconds to run")
+            c.add_argument("--set", nargs="*", metavar="INPUT=VALUE",
+                           help="e.g. knob1=1000 sonar1.cm=12 button1=yes")
+            c.add_argument("--code", help="run this main.py instead of Sparky's")
+            c.add_argument("--lines", type=int, default=6, help="printed lines to show")
+        else:
+            c.add_argument("--out")
+            c.add_argument("--lang", choices=("auto", "arduino", "python"), default="auto")
         c.set_defaults(fn=fn)
     sub.add_parser("doctor", help="why won't my board show up?").set_defaults(fn=cmd_doctor)
     fl = sub.add_parser("files", help="files on a MicroPython board")
@@ -230,13 +287,15 @@ def main(argv):
     fl.add_argument("path", nargs="?", default="/")
     fl.add_argument("--get", metavar="NAME")
     fl.add_argument("--rm", metavar="NAME")
+    fl.add_argument("--info", action="store_true", help="what the board says about itself")
     fl.set_defaults(fn=cmd_files)
     args = parser.parse_args(argv)
     try:
         args.fn(args)
-    except (KeyError, firmware.FirmwareError, uf2.UF2Error, project.BuildError) as err:
+    except (KeyError, firmware.FirmwareError, uf2.UF2Error, project.BuildError,
+            sim.SimError) as err:
         raise SystemExit(str(err).strip("'\""))
 
 
 HW_COMMANDS = ("boards", "devices", "flash", "pins", "uf2", "ideas", "new", "bom", "diagram",
-               "doctor", "files")
+               "doctor", "files", "sim", "sheet")

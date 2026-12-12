@@ -1,6 +1,6 @@
 # Prototype Lab (Sparky 4.0): from an idea to a working board in one window.
 #
-# Idea -> Wiring -> Parts -> Code -> Flash -> Watch. Every step is built from
+# Idea -> Wiring -> Parts -> Code -> Try it -> Flash -> Watch. Every step is built from
 # the same pin plan, so the diagram, the parts list and the code always agree,
 # and the whole build saves to one .sparkbuild file.
 
@@ -16,9 +16,12 @@ from PyQt6.QtWidgets import (QComboBox, QDialog, QFileDialog, QGridLayout, QHBox
 
 from ..hw import boards as B
 from ..hw import bom, diagram, pins, project, templates
+from .build_sheet import BuildSheetPreview
+from .simulator import SimPanel
 from .widgets import text_button
 
-STEPS = ("Idea", "Wiring", "Parts", "Code", "Flash", "Watch")
+STEPS = ("Idea", "Wiring", "Parts", "Code", "Try it", "Flash", "Watch")
+TRY = STEPS.index("Try it")
 SHORT = {"knob": "Knob", "light": "Light sensor", "sonar": "Distance sensor",
          "dht11": "Temp + humidity", "oled": "OLED screen", "neopixel": "NeoPixel strip",
          "motor": "Motor driver", "relay": "Relay"}
@@ -66,7 +69,7 @@ class PrototypeLab(QDialog):
         right = QVBoxLayout()
         self.stack = QStackedWidget()
         for make in (self._idea_page, self._wiring_page, self._parts_page, self._code_page,
-                     self._flash_page, self._watch_page):
+                     self._try_page, self._flash_page, self._watch_page):
             self.stack.addWidget(make())
         right.addWidget(self.stack, 1)
 
@@ -77,6 +80,9 @@ class PrototypeLab(QDialog):
         self.save_button = text_button("Save build…", "save", "GhostButton",
                                        "Save board, parts and pins to a .sparkbuild file")
         self.save_button.clicked.connect(self.save_build)
+        self.sheet_button = text_button("Build sheet…", "list", "GhostButton",
+                                        "A printable page with everything for this build")
+        self.sheet_button.clicked.connect(self.show_sheet)
         self.back_button = text_button("Back", None, "GhostButton")
         self.back_button.clicked.connect(lambda: self.steps.setCurrentRow(self.step() - 1))
         self.next_button = text_button("Next", None, "Primary")
@@ -84,13 +90,14 @@ class PrototypeLab(QDialog):
         self.next_button.clicked.connect(lambda: self.steps.setCurrentRow(self.step() + 1))
         foot.addWidget(self.open_button)
         foot.addWidget(self.save_button)
+        foot.addWidget(self.sheet_button)
         foot.addStretch(1)
         foot.addWidget(self.back_button)
         foot.addWidget(self.next_button)
         right.addLayout(foot)
         outer.addLayout(right, 1)
 
-        self.resize(1000, 720)
+        self.resize(1060, 760)
         self.load(self.build)
         self.steps.setCurrentRow(0)
 
@@ -229,6 +236,13 @@ class PrototypeLab(QDialog):
         layout.addWidget(self.code_notes)
         return page
 
+    def _try_page(self):
+        page, layout = _page("Try it", "No parts yet? Run the code on a pretend board. "
+                                       "Move the sensor sliders and watch every part react.")
+        self.sim_panel = SimPanel(self.main)
+        layout.addWidget(self.sim_panel, 1)
+        return page
+
     def _flash_page(self):
         page, layout = _page("Flash", "Plug the board in with a data USB cable. Flash Station "
                                       "finds it, checks it's the right chip and sends the "
@@ -279,6 +293,8 @@ class PrototypeLab(QDialog):
     def go(self, row):
         if row < 0:
             return
+        if self.stack.currentIndex() == TRY and row != TRY:
+            self.sim_panel.stop()
         self.stack.setCurrentIndex(row)
         self.back_button.setEnabled(row > 0)
         self.next_button.setEnabled(row < len(STEPS) - 1)
@@ -340,11 +356,13 @@ class PrototypeLab(QDialog):
         self.parts_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         self.parts_table.resizeRowsToContents()
         self.refresh_code()
+        self.sim_panel.set_plan(self.plan)
         n = len(self.plan.rows)
         board = self.plan.board
         self.flash_summary.setText(
             f"{self.build.name} on {board.name}: {n} wire{'s' if n != 1 else ''} to the board. "
-            f"First open the code (step 4), then flash it. {board.name} flashes with "
+            f"Open the code (step 4), try it on the pretend board (step 5), then flash it. "
+            f"{board.name} flashes with "
             f"{', '.join(board.methods)}.")
         self.watch_summary.setText(
             "Open the Serial Plotter, press Connect and pick the same port you flashed. "
@@ -435,3 +453,12 @@ class PrototypeLab(QDialog):
         path = self._ask_path("Save parts list", ".csv", "Spreadsheets (*.csv)")
         if path:
             path.write_text(bom.csv_text(self.plan), encoding="utf-8")
+
+    def show_sheet(self):
+        self.sheet = BuildSheetPreview(self, self.build, self.lang_box.currentData())
+        self.sheet.show()
+        return self.sheet
+
+    def done(self, result):
+        self.sim_panel.stop()
+        super().done(result)
