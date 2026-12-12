@@ -84,7 +84,7 @@ def build_qss(palette, scale=1.0):
     QPushButton#RunButton:hover, QPushButton#Primary:hover {{
         background: {p['accent_hover']}; border-color: {p['accent_hover']};
     }}
-    QPushButton#RunButton:disabled {{
+    QPushButton#RunButton:disabled, QPushButton#Primary:disabled {{
         background: {p['panel2']}; color: {p['faint']}; border-color: {p['panel2']};
     }}
     QPushButton#StopButton, QPushButton#StepButton {{
@@ -171,6 +171,32 @@ def build_qss(palette, scale=1.0):
         border-radius: {px(16)};
     }}
     #HomeCard:hover {{ border-color: {p['accent']}; }}
+    QPushButton#IdeaCard {{
+        background: {p['surface']}; color: {p['text']}; text-align: left;
+        border: 1px solid {p['line']}; border-radius: {px(12)}; padding: {px(10)} {px(12)};
+    }}
+    QPushButton#IdeaCard:hover {{ border-color: {p['accent']}; }}
+    QPushButton#IdeaCard:checked {{ background: {p['accent_soft']}; border: 2px solid {p['accent']}; }}
+    #LabTable {{
+        background: {p['surface']}; border: 1px solid {p['line']}; border-radius: {px(10)};
+        gridline-color: {p['line']};
+    }}
+    #LabTable::item:selected {{ background: {p['accent_soft']}; color: {p['text']}; }}
+    #LabTable QHeaderView::section {{
+        background: {p['panel']}; color: {p['muted']}; border: none;
+        border-bottom: 1px solid {p['line']}; padding: {px(4)} {px(8)}; font-size: {px(11)};
+    }}
+    #LabDiagram {{ background: transparent; border: 1px solid {p['line']}; border-radius: {px(12)}; }}
+    #SimInputs, #BoardInfo {{
+        background: {p['panel']}; border: 1px solid {p['line']}; border-radius: {px(12)};
+    }}
+    #SimInputs QLabel, #BoardInfo QLabel, #SimInputs QCheckBox {{ background: transparent; }}
+    #SimError {{
+        background: {p['danger_soft']}; color: {p['danger']}; border-radius: {px(10)};
+        padding: {px(8)} {px(12)}; font-family: {code};
+    }}
+    #SheetPreview {{ background: #ffffff; color: #1d2433; border: 1px solid {p['line']};
+        border-radius: {px(12)}; }}
     #HomeCard QLabel {{ background: transparent; }}
     #CardText {{ color: {p['muted']}; font-size: {px(12)}; }}
 

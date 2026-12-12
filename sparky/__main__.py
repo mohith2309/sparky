@@ -115,6 +115,11 @@ def arduino_selfcheck():
 
 def main():
     args = sys.argv[1:]
+    from .hw.cli import HW_COMMANDS
+    if args and args[0] in HW_COMMANDS:
+        from .hw.cli import main as hw_main
+        hw_main(args)
+        return
     if args[:2] == ["selfcheck", "arduino"]:
         print(arduino_selfcheck())
         return

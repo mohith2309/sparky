@@ -12,9 +12,19 @@ from . import icons
 
 _tinted = []          # every IconButton / IconLabel, so a theme change can re-tint them
 REDUCE_MOTION = {"on": False}
+_last = {"palette": None}  # so a window opened later gets tinted icons straight away
+
+
+def _tint_now(widget):
+    if _last["palette"] is not None:
+        try:
+            widget.apply_palette(_last["palette"])
+        except (KeyError, RuntimeError):
+            pass
 
 
 def retint(palette):
+    _last["palette"] = palette
     alive = []
     for widget in _tinted:
         try:
@@ -41,6 +51,7 @@ class IconButton(QToolButton):
         self.setIconSize(QSize(size, size))
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         _tinted.append(self)
+        _tint_now(self)
 
     def set_icon_name(self, name, palette=None):
         self.icon_name = name
@@ -87,7 +98,9 @@ def text_button(text, icon=None, object_name=None, tip="", parent=None):
     button.setCursor(Qt.CursorShape.PointingHandCursor)
     if icon:
         button.icon_name = icon
-        _tinted.append(_ButtonTint(button))
+        tint = _ButtonTint(button)
+        _tinted.append(tint)
+        _tint_now(tint)
     return button
 
 
@@ -305,6 +318,7 @@ class IconLabel(QLabel):
         super().__init__(parent)
         self.icon_name, self.role, self.icon_size = name, role, size
         _tinted.append(self)
+        _tint_now(self)
 
     def apply_palette(self, p):
         self.setPixmap(icons.pixmap(self.icon_name, p.get(self.role, p["muted"]), self.icon_size))
