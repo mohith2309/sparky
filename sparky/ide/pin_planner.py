@@ -62,6 +62,7 @@ class PinPlanner(QDialog):
         self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setAccessibleName("Wiring")
+        self.table.setWordWrap(True)
         layout.addWidget(self.table, 1)
         self.notes = _label("", "CardText")
         self.notes.setTextFormat(Qt.TextFormat.PlainText)
@@ -105,6 +106,8 @@ class PinPlanner(QDialog):
                     item.setForeground(QColor(p.get("sun", "#c08a1c")))
                 self.table.setItem(r, c, item)
         self.table.resizeColumnsToContents()
+        self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+        self.table.resizeRowsToContents()      # wrap the wiring hints instead of cutting them
         lines = [f"STOP: {e}" for e in self.plan.errors] + \
                 [f"Careful: {w}" for w in self.plan.warnings]
         libs = self.plan.libraries()

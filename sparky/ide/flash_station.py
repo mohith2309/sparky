@@ -120,7 +120,8 @@ class FlashStation(QDialog):
         self.steps = QListWidget()
         self.steps.setAccessibleName("The plan")
         self.steps.setMinimumHeight(150)
-        layout.addWidget(self.steps, 1)
+        self.steps.setWordWrap(True)            # long STOP reasons must be readable
+        layout.addWidget(self.steps, 3)
 
         buttons = QHBoxLayout()
         self.result = _label("", "CardText")
@@ -359,6 +360,8 @@ class FlashStation(QDialog):
         self.result.setText("Stopping after this step…")
 
     def flash_done(self, result):
+        if result.ok:                           # every step finished: show them all done
+            self.got_step(len(self.plan.steps))
         self.running = False
         self.stop_button.hide()
         self.bar.hide()

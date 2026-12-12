@@ -84,7 +84,7 @@ def build_qss(palette, scale=1.0):
     QPushButton#RunButton:hover, QPushButton#Primary:hover {{
         background: {p['accent_hover']}; border-color: {p['accent_hover']};
     }}
-    QPushButton#RunButton:disabled {{
+    QPushButton#RunButton:disabled, QPushButton#Primary:disabled {{
         background: {p['panel2']}; color: {p['faint']}; border-color: {p['panel2']};
     }}
     QPushButton#StopButton, QPushButton#StepButton {{
