@@ -115,7 +115,8 @@ def arduino_selfcheck():
 
 def main():
     args = sys.argv[1:]
-    if args and args[0] in ("boards", "devices", "flash", "pins", "uf2"):
+    if args and args[0] in ("boards", "devices", "flash", "pins", "uf2", "ideas", "new", "bom",
+                           "diagram", "doctor", "files"):
         from .hw.cli import main as hw_main
         hw_main(args)
         return

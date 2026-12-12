@@ -63,7 +63,6 @@ Calm and plain, built from 3.0's tokens (no new hard-coded colors). One primary 
 - Sparky words straight to MicroPython, so a Sparky program can run on a Pico with no Arduino core.
 - Firmware downloader for official MicroPython builds with SHA-256 checks.
 - Live pin view while the board runs (read pins over the REPL).
-- Simple circuit preview drawn from the pin plan.
 - Accent color: 4.0 keeps 3.0's coral accent (Mohith's call, Dec 12).
 
 ## Done means
@@ -82,8 +81,36 @@ Every engine piece has tests that run without hardware (fake drives, fake serial
 - Tests: `python3 tests/test_hw.py` and `python3 tests/test_hw_windows.py`. They use
   fake drives, fake serial ports and fake tools, so they prove the logic, not a real board.
 
+## Second build: the Prototype Lab
+
+Mohith asked for more, so the idea-to-board path is now one window.
+
+- **Run → Prototype Lab…** (Ctrl/Cmd+Shift+B): six steps, Idea → Wiring → Parts → Code →
+  Flash → Watch, all built from one pin plan so the drawing, the parts list and the code
+  always agree. Saves and opens `.sparkbuild` files (double-click one to open the lab).
+- `templates.py`: 10 project ideas (blink to robot car), each checked to wire up on every
+  board it suggests.
+- `diagram.py`: the wiring drawn as SVG in pure Python. Red for power, dark for ground, a
+  different colour per signal, the 5 V echo divider marked. Saves as a picture.
+- `bom.py`: the parts list, with the easy-to-forget bits (a 220 Ω per LED, pull-ups, the
+  echo divider on 3.3 V boards, a battery pack for motors, jumper wire count). Markdown
+  and CSV.
+- `doctor.py` + **Run → Board Doctor…**: pyserial, Arduino tools, esptool, Linux `dialout`,
+  brltty eating CH340 boards, ModemManager, CH340 driver notes, boards found. Each with
+  its exact fix and a copy button.
+- `boardfs.py` + **Run → Files on the Board…**: list, open in Sparky, add, save a copy,
+  delete (asks first), free space, all over the raw REPL with no mpremote.
+- New terminal commands: `ideas`, `new parking --board pico`, `bom`, `diagram`, `doctor`,
+  `files PORT`.
+- Icons in windows opened after start-up now get their colour straight away (before, the
+  refresh button in Flash Station had no icon).
+- Tests: `tests/test_hw_build.py` (93 checks, with a fake MicroPython board that really
+  runs the file code) and `tests/test_hw_build_windows.py` (46 checks).
+
 ## Still to try on real boards
 
 Nothing here has touched real hardware yet. Before release, flash one of each:
 Uno (sketch and .hex), a CH340 Nano clone, ESP32 and ESP32-S3 (MicroPython .bin with
 erase), Pico (UF2 drag-and-drop, .bin → UF2, MicroPython main.py) and Pico 2.
+Also: Files on the Board against a real Pico and ESP32, and Board Doctor on Ubuntu,
+macOS and Windows.

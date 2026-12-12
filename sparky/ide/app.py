@@ -687,6 +687,9 @@ class MainWindow(QMainWindow):
         run.addSeparator()
         act(run, "Flash Station…", self.show_flash_station, "Ctrl+Shift+U")
         act(run, "Pin Planner…", self.show_pin_planner)
+        act(run, "Prototype Lab…", self.show_prototype_lab, "Ctrl+Shift+B")
+        act(run, "Board Doctor…", self.show_board_doctor)
+        act(run, "Files on the Board…", self.show_board_files)
         run.addSeparator()
         act(run, "Save a snapshot of the stage…", self.save_snapshot)
         act(run, "Clear the stage", self.clear_stage)
@@ -941,7 +944,8 @@ class MainWindow(QMainWindow):
     def open_file(self):
         start = str(self.files_panel.folder or USER_DIR)
         paths, _ = QFileDialog.getOpenFileNames(self, "Open files", start,
-                                                languages.open_dialog_filter() + ";;Sparky projects (*.sparky)")
+                                                languages.open_dialog_filter() + ";;Sparky projects (*.sparky)"
+                                                + ";;Sparky builds (*.sparkbuild)")
         for path in paths:
             self.open_path(Path(path))
 
@@ -981,6 +985,13 @@ class MainWindow(QMainWindow):
                 self.assignment_dialog.show()
             except (OSError,ValueError) as error:
                 self.toast('Could not open assignment: '+str(error))
+            return
+        if path.suffix.lower() == ".sparkbuild":
+            from ..hw import project as build_files
+            try:
+                return self.show_prototype_lab(build_files.load(path))
+            except (OSError, build_files.BuildError) as error:
+                self.toast("Could not open the build: " + str(error))
             return
         if path.suffix.lower() == ".sparky":
             try:
@@ -1028,6 +1039,27 @@ class MainWindow(QMainWindow):
         planner = PinPlanner(self)
         planner.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         planner.show()
+
+    def show_prototype_lab(self, build=None):
+        from .prototype_lab import PrototypeLab
+        lab = PrototypeLab(self, build)
+        lab.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        lab.show()
+        return lab
+
+    def show_board_doctor(self):
+        from .board_tools import BoardDoctor
+        doc = BoardDoctor(self)
+        doc.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        doc.show()
+        return doc
+
+    def show_board_files(self):
+        from .board_tools import BoardFilesWindow
+        window = BoardFilesWindow(self)
+        window.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        window.show()
+        return window
 
     def open_text(self, text, title, language="sparky"):
         return self.new_tab(text, None, languages.BY_ID[language],
@@ -1210,6 +1242,10 @@ class MainWindow(QMainWindow):
             ("Show as Arduino", "", self.arduino_panel.show_as_arduino),
             ("Flash Station: put anything on a board", "Ctrl/Cmd+Shift+U", self.show_flash_station),
             ("Pin Planner: pick pins and write starter code", "", self.show_pin_planner),
+            ("Prototype Lab: idea to wiring, parts, code and flash", "Ctrl/Cmd+Shift+B",
+             self.show_prototype_lab),
+            ("Board Doctor: why won't my board show up?", "", self.show_board_doctor),
+            ("Files on the board (MicroPython)", "", self.show_board_files),
             ("Stage: copy as a picture", "", self.copy_stage),
             ("Stage: fullscreen", "F11", self.fullscreen_stage),
             ("Stage: clear", "", self.clear_stage),

@@ -1,4 +1,4 @@
-# `python -m sparky flash|boards|devices|pins|uf2 ...`: Sparky 4.0's hardware
+# `python -m sparky flash|boards|devices|pins|uf2|ideas|new|bom|diagram|doctor|files`: Sparky 4.0's hardware
 # tools without a window, for scripts, classrooms and tests.
 
 import argparse
@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from . import boards as B
-from . import detect, firmware, pins, uf2
+from . import bom, detect, diagram, doctor, firmware, pins, project, templates, uf2
 from .plan import make_plan
 from .run import Hooks, run_plan
 
@@ -106,6 +106,78 @@ def cmd_uf2(args):
         print("  problem:", p)
 
 
+def cmd_ideas(_args):
+    for idea in templates.IDEAS:
+        stars = "●" * idea.level + "○" * (3 - idea.level)
+        print(f"{idea.id:12} {stars}  {idea.name:16} {idea.blurb}")
+
+
+def cmd_new(args):
+    idea = templates.get(args.idea)
+    build = project.from_idea(idea, args.board)
+    out = build.save(Path(args.out or idea.id))
+    plan = build.plan()
+    print(f"Started {idea.name} on {plan.board.name}: {out}")
+    print(plan.table())
+    for e in plan.errors:
+        print("STOP:", e)
+
+
+def _plan_from(args):
+    if args.build:
+        return project.load(args.build).plan()
+    if not (args.board and args.parts):
+        raise SystemExit("Give a .sparkbuild file, or --board and --parts.")
+    return pins.plan_pins(args.board, [p.strip() for p in args.parts.split(",") if p.strip()])
+
+
+def cmd_bom(args):
+    plan = _plan_from(args)
+    print(bom.csv_text(plan) if args.csv else bom.markdown(plan))
+
+
+def cmd_diagram(args):
+    plan = _plan_from(args)
+    out = diagram.save(plan, args.out or "wiring.svg", dark=args.dark)
+    print(f"Wiring diagram: {out}")
+
+
+def cmd_doctor(_args):
+    checks = doctor.examine(doctor.real_env(detect.scan()))
+    marks = {doctor.OK: "✓", doctor.WARN: "!", doctor.BAD: "✗", doctor.INFO: "·"}
+    for c in checks:
+        print(f"{marks[c.status]} {c.name}: {c.says}")
+        if c.fix:
+            print(f"    fix: {c.fix}")
+    print(doctor.summary(checks))
+    sys.exit(1 if any(c.status == doctor.BAD for c in checks) else 0)
+
+
+def cmd_files(args):
+    import serial
+    from .boardfs import BoardFiles, size_words
+    from .repl import RawRepl
+    port = serial.Serial(args.port, 115200, timeout=0.05)
+    repl = RawRepl(port)
+    repl.enter()
+    files = BoardFiles(repl)
+    try:
+        if args.get:
+            Path(Path(args.get).name).write_bytes(files.get(args.get))
+            print(f"Copied {args.get} from the board.")
+        elif args.rm:
+            files.rm(args.rm)
+            print(f"Deleted {args.rm} from the board.")
+        else:
+            for name, size, is_dir in files.ls(args.path):
+                print(f"{name}/" if is_dir else f"{name:30} {size_words(size)}")
+            total, free = files.df()
+            print(f"{size_words(free)} free of {size_words(total)}")
+    finally:
+        repl.leave(reset=False)
+        port.close()
+
+
 def main(argv):
     parser = argparse.ArgumentParser(prog="python -m sparky")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -134,11 +206,37 @@ def main(argv):
     u.add_argument("--base", help="start address (default: the board's flash)")
     u.add_argument("--out")
     u.set_defaults(fn=cmd_uf2)
+    sub.add_parser("ideas", help="project ideas to start from").set_defaults(fn=cmd_ideas)
+    n = sub.add_parser("new", help="start a build from an idea")
+    n.add_argument("idea")
+    n.add_argument("--board")
+    n.add_argument("--out")
+    n.set_defaults(fn=cmd_new)
+    for name, fn, text in (("bom", cmd_bom, "the parts list for a build"),
+                           ("diagram", cmd_diagram, "draw the wiring as SVG")):
+        c = sub.add_parser(name, help=text)
+        c.add_argument("build", nargs="?", help="a .sparkbuild file")
+        c.add_argument("--board")
+        c.add_argument("--parts")
+        if name == "bom":
+            c.add_argument("--csv", action="store_true")
+        else:
+            c.add_argument("--out")
+            c.add_argument("--dark", action="store_true")
+        c.set_defaults(fn=fn)
+    sub.add_parser("doctor", help="why won't my board show up?").set_defaults(fn=cmd_doctor)
+    fl = sub.add_parser("files", help="files on a MicroPython board")
+    fl.add_argument("port")
+    fl.add_argument("path", nargs="?", default="/")
+    fl.add_argument("--get", metavar="NAME")
+    fl.add_argument("--rm", metavar="NAME")
+    fl.set_defaults(fn=cmd_files)
     args = parser.parse_args(argv)
     try:
         args.fn(args)
-    except (KeyError, firmware.FirmwareError, uf2.UF2Error) as err:
+    except (KeyError, firmware.FirmwareError, uf2.UF2Error, project.BuildError) as err:
         raise SystemExit(str(err).strip("'\""))
 
 
-HW_COMMANDS = ("boards", "devices", "flash", "pins", "uf2")
+HW_COMMANDS = ("boards", "devices", "flash", "pins", "uf2", "ideas", "new", "bom", "diagram",
+               "doctor", "files")
