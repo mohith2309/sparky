@@ -64,7 +64,7 @@ Calm and plain, built from 3.0's tokens (no new hard-coded colors). One primary 
 - Firmware downloader for official MicroPython builds with SHA-256 checks.
 - Live pin view while the board runs (read pins over the REPL).
 - Simple circuit preview drawn from the pin plan.
-- Accent color: 3.0 uses a coral accent; whether 4.0 keeps it is Mohith's call.
+- Accent color: 4.0 keeps 3.0's coral accent (Mohith's call, Dec 12).
 
 ## Done means
 
